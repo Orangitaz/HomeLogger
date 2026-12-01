@@ -330,7 +330,7 @@ async function syncNow() {
     changed = applyPull(res, gone);
     const have = new Set(await idb.keys('files')), refs = fileRefs(LDB);
     for (const fid of refs) if (!have.has(fid)) {
-      try { await idb.put('files', fid, await (await sfetch('/api/files/' + fid)).blob()); changed = true; } catch (e) { if (/password|reach/i.test(e.message)) throw e; }
+      try { const bl = await (await sfetch('/api/files/' + fid)).blob(), dm = LDB.documents.find(x => x.fileId === fid); await idb.put('files', fid, dm && dm.mime ? new Blob([bl], { type: dm.mime }) : bl); changed = true; } catch (e) { if (/password|reach/i.test(e.message)) throw e; }
     }
     for (const fid of gone) if (!refs.has(fid)) await idb.del('files', fid);
     await lsave(true);
@@ -765,8 +765,8 @@ function renderSettings() {
   const backup = LOCAL
     ? `<h2>Backup</h2><div class="card"><p class="small" style="margin-top:0">Your data is stored on this phone only. Save a backup to your Downloads folder now and then (it includes all your documents and photos), so you can restore it after changing phones or reinstalling.</p>
       <div class="actions"><button class="btn" id="dlBackup">Save backup</button><button class="btn sec" id="restore">Restore…</button></div><input type="file" id="restoreFile" accept=".json,application/json" style="display:none"></div>`
-    : `<h2>Backup</h2><div class="card"><p class="small" style="margin-top:0">Downloads your data (areas, tasks, history, document list). Uploaded files live in the data folder and are included in your TrueNAS dataset snapshots. The server also keeps 14 daily backups automatically.</p>
-      <div class="actions"><a class="btn" href="/api/backup" download>Download backup</a><button class="btn sec" id="restore">Restore…</button></div><input type="file" id="restoreFile" accept=".json" style="display:none"></div>`;
+    : `<h2>Backup</h2><div class="card"><p class="small" style="margin-top:0">Downloads one archive with all your data and every uploaded photo and document. Restoring checks the archive first and keeps a safety copy of what you had. The server also makes a daily data backup and a full backup every week on its own.</p>
+      <div class="actions"><a class="btn" href="/api/backup/full" download>Download full backup</a><button class="btn sec" id="restore">Restore…</button></div><input type="file" id="restoreFile" accept=".gz,.tgz,.json,application/gzip,application/json" style="display:none"></div>`;
   const sync = !LOCAL ? '' : `<h2>Sync with TrueNAS</h2><div class="card"><p class="small" style="margin-top:0">Keep this phone and your HomeLogger server in step. Changes on either side are merged (the newest edit wins). It syncs when you open the app and a few seconds after each change, whenever the server is reachable on your home network or over VPN.</p>
     <label>Server address</label><input id="syUrl" placeholder="http://192.168.1.50:30101" value="${esc((syncCfg() || {}).url || '')}" autocapitalize="off" autocorrect="off">
     <label>Password (only if you set one on the server)</label><input id="syPw" type="password" value="${esc((syncCfg() || {}).password || '')}">

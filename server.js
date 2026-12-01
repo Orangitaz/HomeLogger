@@ -3,18 +3,30 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { pipeline } = require('stream/promises');
+const { Transform } = require('stream');
+const core = require('./public/core/schema.js');
+const archive = require('./lib/archive');
+const { loadAndMigrate } = require('./lib/startup');
+const { quarantineOrphans, purgeOld } = require('./lib/housekeeping');
 
 const PORT = parseInt(process.env.PORT || '3000', 10);
 const DATA = process.env.DATA_DIR || '/data';
 const PASSWORD = process.env.HOMELOGGER_PASSWORD || '';
 const MAX_UPLOAD = 50 * 1024 * 1024;
+const MAX_RESTORE = 20 * 1024 * 1024 * 1024;
 const VERSION = (() => { try { return fs.readFileSync(path.join(__dirname, 'VERSION'), 'utf8').trim(); } catch { return '0.0.0'; } })();
 
 const FILES = path.join(DATA, 'files');
 const DB_FILE = path.join(DATA, 'db.json');
 const BACKUPS = path.join(DATA, 'backups');
+const QUARANTINE = path.join(DATA, 'quarantine');
+const AUDIT_FILE = path.join(DATA, 'audit.log');
+const FULL_BACKUP_DAYS = Math.max(0, parseFloat(process.env.HOMELOGGER_FULL_BACKUP_DAYS || '7'));
+const SCHEMA_VERSION = core.SCHEMA_VERSION;
 fs.mkdirSync(FILES, { recursive: true });
 fs.mkdirSync(BACKUPS, { recursive: true });
+fs.mkdirSync(QUARANTINE, { recursive: true });
 
 const EMPTY = { areas: [], tasks: [], records: [], documents: [], facts: [], projects: [], appliances: [], belongings: [], checks: [], deleted: [], settings: { webhook: '' } };
 const fresh = () => JSON.parse(JSON.stringify(EMPTY));
@@ -27,10 +39,6 @@ function normalizeDb(d) {
 }
 const COLS_ALL = ['areas', 'tasks', 'records', 'documents', 'facts', 'projects', 'appliances', 'belongings', 'checks'];
 let db = fresh();
-try { db = normalizeDb(JSON.parse(fs.readFileSync(DB_FILE, 'utf8'))); } catch (e) {
-  db = fresh();
-  if (fs.existsSync(DB_FILE)) { try { fs.copyFileSync(DB_FILE, DB_FILE + '.unreadable-' + Date.now()); console.error('db.json could not be read (' + e.message + '); a copy was kept next to it.'); } catch {} }
-}
 
 let saveTimer = null;
 function save() {
@@ -41,8 +49,41 @@ function save() {
     fs.renameSync(tmp, DB_FILE);
   }, 100);
 }
+function saveNow() {
+  clearTimeout(saveTimer);
+  const tmp = DB_FILE + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(db));
+  fs.renameSync(tmp, DB_FILE);
+}
 const id = () => crypto.randomBytes(6).toString('hex');
 const now = () => new Date().toISOString();
+
+// ---- Audit log: one JSON line per important action (never contains passwords, tokens or file contents) ----
+function audit(event, detail) {
+  try {
+    if (fs.existsSync(AUDIT_FILE) && fs.statSync(AUDIT_FILE).size > 5 * 1024 * 1024) fs.renameSync(AUDIT_FILE, AUDIT_FILE + '.1');
+    fs.appendFileSync(AUDIT_FILE, JSON.stringify(Object.assign({ t: now(), event }, detail || {})) + '\n');
+  } catch (e) { /* auditing must never break the app */ }
+}
+function readAudit(limit) {
+  try {
+    const lines = fs.readFileSync(AUDIT_FILE, 'utf8').split('\n').filter(Boolean);
+    return lines.slice(-limit).map(l => { try { return JSON.parse(l); } catch { return { raw: l }; } }).reverse();
+  } catch { return []; }
+}
+const ipOf = req => (req.socket && req.socket.remoteAddress) || '';
+
+// ---- Login throttle: 5 wrong passwords lock that address out for a minute, doubling each time (max 15 min) ----
+const failures = new Map();
+function lockedFor(ip) { const f = failures.get(ip); return f && f.until > Date.now() ? Math.ceil((f.until - Date.now()) / 1000) : 0; }
+function noteFailure(ip) {
+  const f = failures.get(ip) || { n: 0, until: 0, level: 0 };
+  if (Date.now() - (f.last || 0) > 15 * 60 * 1000) { f.n = 0; f.level = 0; }
+  f.n++; f.last = Date.now();
+  if (f.n >= 5) { f.level++; f.until = Date.now() + Math.min(15 * 60, 60 * Math.pow(2, f.level - 1)) * 1000; f.n = 0; audit('auth.lockout', { ip, seconds: Math.round((f.until - Date.now()) / 1000) }); }
+  failures.set(ip, f);
+}
+setInterval(() => { for (const [k, f] of failures) if (Date.now() - (f.last || 0) > 3600 * 1000) failures.delete(k); }, 600 * 1000).unref();
 
 // ---- Sync bookkeeping ----
 // Every change is stamped with a server-side, strictly increasing counter (_s). Phones ask for
@@ -58,14 +99,14 @@ function bury(col, item, at) {
   db.deleted = (db.deleted || []).filter(t => !(t.col === col && t.id === item.id));
   db.deleted.push({ col, id: item.id, at: at || now(), _s: tick() });
 }
-(function migrate() {
+function bootstrapDb() {
   if (!Array.isArray(db.deleted)) db.deleted = [];
   for (const c of COLS) for (const x of db[c]) { if (x._s) lastS = Math.max(lastS, x._s); }
   for (const t of db.deleted) lastS = Math.max(lastS, t._s || 0);
   for (const c of COLS) for (const x of db[c]) if (!x._s) stamp(x);
   const cutoff = new Date(Date.now() - 365 * 864e5).toISOString();
   db.deleted = db.deleted.filter(t => t.at > cutoff);
-})();
+}
 
 // CORS: only the Android app (served from this origin inside its WebView) may call the API cross-origin.
 const APP_ORIGIN = 'https://appassets.androidplatform.net';
@@ -104,7 +145,7 @@ function pick(body, keys) {
 
 function send(res, code, obj, headers) {
   const body = typeof obj === 'string' ? obj : JSON.stringify(obj);
-  res.writeHead(code, Object.assign({ 'Content-Type': 'application/json' }, headers || {}));
+  res.writeHead(code, Object.assign({ 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }, headers || {}));
   res.end(body);
 }
 
@@ -233,8 +274,104 @@ function backupNow() {
   const all = fs.readdirSync(BACKUPS).filter(f => f.startsWith('db-')).sort();
   while (all.length > 14) fs.unlinkSync(path.join(BACKUPS, all.shift()));
 }
-backupNow();
-setInterval(backupNow, 24 * 3600 * 1000).unref();
+
+// ---- Full backups (database + every file, verified) ----
+const httpError = (status, message) => Object.assign(new Error(message), { status });
+const stampName = () => new Date().toISOString().replace(/[:.]/g, '-');
+const KEEP = { manual: 3, weekly: 4, 'pre-restore': 3, 'pre-migration': 5 };
+let busy = '';
+async function withLock(name, fn) {
+  if (busy) throw httpError(409, 'Another backup, restore or cleanup is running (' + busy + '). Try again in a moment.');
+  busy = name;
+  try { return await fn(); } finally { busy = ''; }
+}
+function pruneBackups(kind) {
+  const all = fs.readdirSync(BACKUPS).filter(f => f.startsWith(kind + '-') && f.endsWith('.tar.gz')).sort();
+  while (all.length > (KEEP[kind] || 3)) { try { fs.unlinkSync(path.join(BACKUPS, all.shift())); } catch {} }
+}
+async function makeFullBackup(kind) {
+  saveNow();
+  const out = path.join(BACKUPS, kind + '-' + stampName() + '.tar.gz');
+  const manifest = await archive.createArchive({ dbJson: JSON.stringify(db), filesDir: FILES, out, appVersion: VERSION, schemaVersion: SCHEMA_VERSION });
+  await archive.verifyArchive(out); // read it back and check every checksum
+  pruneBackups(kind);
+  return { path: out, manifest };
+}
+function listBackups() {
+  return fs.readdirSync(BACKUPS).filter(f => /\.(tar\.gz|json)$/.test(f)).map(f => {
+    const st = fs.statSync(path.join(BACKUPS, f));
+    return { name: f, kind: f.endsWith('.tar.gz') ? 'full' : 'database', size: st.size, createdAt: st.mtime.toISOString() };
+  }).sort((a, b) => a.createdAt < b.createdAt ? 1 : -1);
+}
+async function scheduledBackups() {
+  if (!FULL_BACKUP_DAYS || busy) return;
+  const last = fs.readdirSync(BACKUPS).filter(f => f.startsWith('weekly-') && f.endsWith('.tar.gz')).map(f => fs.statSync(path.join(BACKUPS, f)).mtimeMs).sort().pop() || 0;
+  if (Date.now() - last < FULL_BACKUP_DAYS * 864e5) return;
+  try {
+    const r = await withLock('weekly backup', () => makeFullBackup('weekly'));
+    audit('backup.full', { kind: 'weekly', file: path.basename(r.path), files: Object.keys(r.manifest.files).length, missing: r.manifest.missingFiles.length });
+  } catch (e) { audit('backup.failed', { kind: 'weekly', error: String(e.message || e) }); console.error('Weekly full backup failed:', e.message); }
+}
+// Files nothing refers to are moved aside (never deleted straight away); old leftovers are purged.
+async function housekeeping() {
+  if (busy) return;
+  try {
+    await withLock('cleanup', async () => {
+      const moved = quarantineOrphans({ referenced: archive.referencedFileIds(db), filesDir: FILES, quarantineDir: QUARANTINE, graceMs: 24 * 3600e3 });
+      purgeOld(QUARANTINE, 30);
+      purgeOld(DATA, 7, n => n.startsWith('files.replaced-') || n.startsWith('restore-'));
+      purgeOld(BACKUPS, 1, n => n.startsWith('upload-'));
+      if (moved) audit('files.quarantined', { count: moved });
+    });
+  } catch (e) { /* try again next time */ }
+}
+
+// Restore from an uploaded file already saved on disk: a full .tar.gz archive, or a database-only .json backup.
+async function restoreFromUpload(up) {
+  return withLock('restore', async () => {
+    const tag = stampName();
+    const upgrade = (data, have) => {
+      if (have > SCHEMA_VERSION) throw httpError(409, 'This backup is from a newer HomeLogger (schema ' + have + '). Update HomeLogger first.');
+      if (have === SCHEMA_VERSION) return data;
+      const before = normalizeDb(data), r = core.migrate(before, have, SCHEMA_VERSION), problems = core.checkInvariants(before, r.db);
+      if (problems.length) throw httpError(422, 'Restore stopped, nothing was changed (' + problems.join('; ') + ').');
+      return r.db;
+    };
+    // Build the new database completely before anything on disk is touched.
+    const prepare = data => {
+      const next = normalizeDb(Object.assign({}, data, { deleted: [], schemaVersion: SCHEMA_VERSION }));
+      for (const c of COLS) for (const x of next[c]) stamp(x);
+      return next;
+    };
+    const adopt = (next, mode) => {
+      const prev = db;
+      db = next;
+      try { saveNow(); } catch (e) { db = prev; throw e; }
+      audit('restore', { mode, counts: archive.countsOf(db) });
+    };
+    if (archive.isGzipFile(up)) {
+      const dest = path.join(DATA, 'restore-' + tag);
+      try {
+        let x;
+        try { x = await archive.extractArchive(up, dest); } catch (e) { throw httpError(400, 'This backup file cannot be used: ' + e.message); }
+        const next = prepare(upgrade(x.db, Number.isInteger(x.manifest.schemaVersion) ? x.manifest.schemaVersion : (x.db.schemaVersion || 1)));
+        const pre = await makeFullBackup('pre-restore'); // keep a way back
+        const old = path.join(DATA, 'files.replaced-' + tag);
+        fs.renameSync(FILES, old);
+        try { fs.renameSync(path.join(dest, 'files'), FILES); } catch (e) { fs.renameSync(old, FILES); throw e; }
+        try { adopt(next, 'full'); } catch (e) { fs.rmSync(FILES, { recursive: true, force: true }); fs.renameSync(old, FILES); throw e; }
+        return { ok: true, mode: 'full', counts: archive.countsOf(db), missingFiles: x.manifest.missingFiles || [], safetyBackup: path.basename(pre.path) };
+      } finally { fs.rmSync(dest, { recursive: true, force: true }); }
+    }
+    if (fs.statSync(up).size > 200e6) throw httpError(413, 'Database backup is too large');
+    let data; try { data = JSON.parse(fs.readFileSync(up, 'utf8')); } catch { throw httpError(400, 'Not a HomeLogger backup'); }
+    if (!data || !Array.isArray(data.areas)) throw httpError(400, 'Not a HomeLogger backup');
+    const next = prepare(upgrade(data, Number.isInteger(data.schemaVersion) ? data.schemaVersion : 1));
+    const pre = await makeFullBackup('pre-restore');
+    adopt(next, 'database');
+    return { ok: true, mode: 'database', counts: archive.countsOf(db), safetyBackup: path.basename(pre.path) };
+  });
+}
 
 // Summary for dashboards (Home Assistant etc.): GET /api/status. Dates use the server's local time zone (set TZ on the container).
 function statusSummary() {
@@ -276,22 +413,34 @@ async function alertCheck() {
     await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ app: 'HomeLogger', count: items.length, items, text: items.join('\n') }) });
   } catch (e) { lastAlert = ''; }
 }
-setInterval(alertCheck, 3600 * 1000).unref();
-setTimeout(alertCheck, 10000).unref();
 
+const PAGE_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+const SAFE_INLINE = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif', 'application/pdf', 'text/plain']);
 const MIME = { '.html': 'text/html; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.js': 'text/javascript' };
 
 const server = http.createServer(async (req, res) => {
   try {
     cors(req, res);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    if (req.headers['x-forwarded-proto'] === 'https') res.setHeader('Strict-Transport-Security', 'max-age=15552000');
     if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
+    const url = new URL(req.url, 'http://x');
+    const p = url.pathname;
+    if (p === '/api/health') return send(res, 200, { ok: true }); // for container health checks; reveals nothing
+    const ip = ipOf(req);
+    if (PASSWORD) {
+      const wait = lockedFor(ip);
+      if (wait) { res.writeHead(429, { 'Retry-After': String(wait) }); return res.end('Too many wrong passwords. Try again in ' + wait + ' seconds.'); }
+    }
     if (!authed(req)) {
+      // A request with credentials that are wrong counts against the lockout; the browser's first, header-less request does not.
+      if (req.headers.authorization) { noteFailure(ip); audit('auth.fail', { ip }); }
       // No login pop-up for the app (it sends the Origin header); browsers get the normal prompt.
       res.writeHead(401, req.headers.origin ? {} : { 'WWW-Authenticate': 'Basic realm="HomeLogger"' });
       return res.end('Authentication required');
     }
-    const url = new URL(req.url, 'http://x');
-    const p = url.pathname;
+    if (PASSWORD) failures.delete(ip);
 
     if (!p.startsWith('/api/')) {
       let f = p === '/' ? '/index.html' : p;
@@ -299,7 +448,9 @@ const server = http.createServer(async (req, res) => {
       if (!full.startsWith(path.join(__dirname, 'public'))) { res.writeHead(403); return res.end(); }
       return fs.readFile(full, (err, buf) => {
         if (err) { res.writeHead(404); return res.end('Not found'); }
-        res.writeHead(200, { 'Content-Type': MIME[path.extname(full)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+        const h = { 'Content-Type': MIME[path.extname(full)] || 'application/octet-stream', 'Cache-Control': 'no-cache' };
+        if (full.endsWith('.html')) { h['Content-Security-Policy'] = PAGE_CSP; h['X-Frame-Options'] = 'DENY'; }
+        res.writeHead(200, h);
         res.end(buf);
       });
     }
@@ -307,7 +458,9 @@ const server = http.createServer(async (req, res) => {
     const parts = p.split('/').filter(Boolean).slice(1); // after "api"
     const [a, b] = parts;
 
-    if (a === 'version') return send(res, 200, { version: VERSION });
+    if (a === 'version') return send(res, 200, { version: VERSION, schemaVersion: SCHEMA_VERSION, auth: !!PASSWORD });
+    if (a === 'audit' && req.method === 'GET') return send(res, 200, readAudit(Math.min(1000, parseInt(url.searchParams.get('limit') || '200', 10) || 200)));
+    if (a === 'backups' && req.method === 'GET') return send(res, 200, listBackups());
 
     if (a === 'all' && req.method === 'GET') return send(res, 200, Object.assign({}, db, { deleted: undefined }));
 
@@ -315,22 +468,29 @@ const server = http.createServer(async (req, res) => {
       const body = JSON.parse((await readBody(req, 1e6)).toString() || '{}');
       db.settings = Object.assign({}, db.settings, pick(body, ['webhook']));
       save();
+      audit('settings.update', { keys: Object.keys(pick(body, ['webhook'])) });
       return send(res, 200, db.settings);
     }
 
     if (a === 'status' && req.method === 'GET') return send(res, 200, statusSummary());
 
-    if (a === 'backup' && req.method === 'GET') {
+    if (a === 'backup' && b === 'full' && req.method === 'GET') {
+      const r = await withLock('manual backup', () => makeFullBackup('manual'));
+      audit('backup.full', { kind: 'manual', file: path.basename(r.path), files: Object.keys(r.manifest.files).length, missing: r.manifest.missingFiles.length });
+      res.writeHead(200, { 'Content-Type': 'application/gzip', 'Content-Length': fs.statSync(r.path).size, 'Content-Disposition': 'attachment; filename="homelogger-backup-' + new Date().toISOString().slice(0, 10) + '.tar.gz"', 'Cache-Control': 'no-store' });
+      return fs.createReadStream(r.path).pipe(res);
+    }
+    if (a === 'backup' && !b && req.method === 'GET') { // database only (older format; use /api/backup/full to include files)
       return send(res, 200, JSON.stringify(db, null, 2), { 'Content-Disposition': 'attachment; filename="homelogger-backup-' + new Date().toISOString().slice(0, 10) + '.json"' });
     }
     if (a === 'restore' && req.method === 'POST') {
-      const data = JSON.parse((await readBody(req, 100e6)).toString());
-      if (!data || !Array.isArray(data.areas)) return send(res, 400, { error: 'Not a HomeLogger backup' });
-      backupNow();
-      db = normalizeDb(Object.assign({}, data, { deleted: [] }));
-      for (const c of COLS) for (const x of db[c]) stamp(x);
-      save();
-      return send(res, 200, { ok: true });
+      const up = path.join(BACKUPS, 'upload-' + stampName() + '.tmp');
+      let n = 0;
+      const limit = new Transform({ transform(c, e, cb) { n += c.length; n > MAX_RESTORE ? cb(new Error('Backup file is too large')) : cb(null, c); } });
+      try {
+        await pipeline(req, limit, fs.createWriteStream(up));
+        return send(res, 200, await restoreFromUpload(up));
+      } finally { fs.rm(up, { force: true }, () => {}); }
     }
 
     // Sync with the Android app: push its changes, get everything newer than `since` back.
@@ -350,6 +510,7 @@ const server = http.createServer(async (req, res) => {
     if (a === 'files') {
       if (req.method === 'POST') {
         const buf = await readBody(req, MAX_UPLOAD);
+        if (!buf.length) return send(res, 400, { error: 'empty file' });
         const want = url.searchParams.get('id');
         if (want && !/^[a-f0-9]{8,64}$/.test(want)) return send(res, 400, { error: 'bad id' });
         const fid = want || crypto.randomBytes(12).toString('hex');
@@ -357,18 +518,22 @@ const server = http.createServer(async (req, res) => {
         return send(res, 200, { fileId: fid, size: buf.length });
       }
       if (req.method === 'GET' && b && /^[a-f0-9]+$/.test(b)) {
-        const fp = path.join(FILES, b);
+        let fp = path.join(FILES, b);
         if (!fs.existsSync(fp)) { res.writeHead(404); return res.end(); }
         const doc = db.documents.find(d => d.fileId === b);
-        const mime = (doc && doc.mime) || url.searchParams.get('mime') || 'application/octet-stream';
-        const name = (doc && doc.fileName) || 'file';
-        const dl = url.searchParams.get('download') === '1';
-        res.writeHead(200, {
-          'Content-Type': mime,
+        const claimed = String((doc && doc.mime) || '').toLowerCase().split(';')[0].trim();
+        const inline = SAFE_INLINE.has(claimed) && url.searchParams.get('download') !== '1';
+        // Only images, PDFs and plain text are ever shown in the browser. Anything else (HTML, SVG, scripts…) is forced to download.
+        const name = String((doc && doc.fileName) || 'file').replace(/[\r\n"\\]/g, '_');
+        const h = {
+          'Content-Type': inline ? claimed : 'application/octet-stream',
           'Content-Length': fs.statSync(fp).size,
-          'Content-Disposition': (dl ? 'attachment' : 'inline') + '; filename="' + encodeURIComponent(name) + '"',
+          'Content-Disposition': (inline ? 'inline' : 'attachment') + '; filename="' + name.replace(/[^\x20-\x7e]/g, '_') + '"; filename*=UTF-8\'\'' + encodeURIComponent(name),
           'Cache-Control': 'private, max-age=3600',
-        });
+          'Cross-Origin-Resource-Policy': 'same-origin',
+        };
+        if (claimed !== 'application/pdf') h['Content-Security-Policy'] = "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:";
+        res.writeHead(200, h);
         return fs.createReadStream(fp).pipe(res);
       }
     }
@@ -400,6 +565,7 @@ const server = http.createServer(async (req, res) => {
         list.splice(idx, 1);
         bury(a, item);
         cascade(a, item);
+        audit('delete', { col: a, id: item.id, title: String(item.title || item.name || '').slice(0, 80) });
         if (a === 'documents') deleteDoc(item);
         save();
         return send(res, 200, { ok: true });
@@ -428,8 +594,31 @@ const server = http.createServer(async (req, res) => {
 
     send(res, 404, { error: 'not found' });
   } catch (e) {
-    send(res, e instanceof SyntaxError ? 400 : 500, { error: e instanceof SyntaxError ? 'Invalid JSON' : String(e.message || e) });
+    if (res.headersSent) return res.end();
+    send(res, e.status || (e instanceof SyntaxError ? 400 : 500), { error: e instanceof SyntaxError ? 'Invalid JSON' : String(e.message || e) });
   }
 });
 
-server.listen(PORT, () => console.log('HomeLogger ' + VERSION + ' listening on ' + PORT + ', data in ' + DATA));
+async function init() {
+  try {
+    const r = await loadAndMigrate({ dbFile: DB_FILE, filesDir: FILES, backupsDir: BACKUPS, appVersion: VERSION, normalize: normalizeDb, log: m => console.log(m) });
+    if (r.db) db = r.db;
+    if (r.migrated) audit('migration', { from: r.migrated.from, to: r.migrated.to, backup: path.basename(r.migrated.backup) });
+  } catch (e) { console.error('HomeLogger cannot start: ' + e.message); process.exit(1); }
+  db.schemaVersion = SCHEMA_VERSION;
+  bootstrapDb();
+  backupNow();
+  setInterval(backupNow, 24 * 3600 * 1000).unref();
+  setTimeout(scheduledBackups, 60 * 1000).unref();
+  setInterval(scheduledBackups, 6 * 3600 * 1000).unref();
+  setTimeout(housekeeping, 5 * 60 * 1000).unref();
+  setInterval(housekeeping, 24 * 3600 * 1000).unref();
+  setInterval(alertCheck, 3600 * 1000).unref();
+  setTimeout(alertCheck, 10000).unref();
+  server.listen(PORT, () => {
+    console.log('HomeLogger ' + VERSION + ' listening on ' + PORT + ', data in ' + DATA);
+    if (!PASSWORD) console.warn('WARNING: no password is set (HOMELOGGER_PASSWORD). Anyone who can reach this port can read and change everything, including documents.');
+    audit('startup', { version: VERSION, schema: SCHEMA_VERSION, passwordSet: !!PASSWORD });
+  });
+}
+init();
