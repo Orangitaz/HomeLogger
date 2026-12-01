@@ -218,7 +218,7 @@ function mergePush(body) {
   const need = new Set();
   const tomb = (col, id_) => db.deleted.find(t => t.col === col && t.id === id_);
   for (const t of Array.isArray(body.deleted) ? body.deleted : []) {
-    if (!COLLECTIONS[t.col] || !HEX.test(t.id || '') || typeof t.at !== 'string') continue;
+    if (!t || typeof t !== 'object' || !Object.prototype.hasOwnProperty.call(COLLECTIONS, t.col) || !Array.isArray(db[t.col]) || !HEX.test(t.id || '') || typeof t.at !== 'string') continue;
     const list = db[t.col];
     const i = list.findIndex(x => x.id === t.id);
     if (i >= 0) {

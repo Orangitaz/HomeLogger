@@ -1,0 +1,80 @@
+'use strict';
+const { test, describe } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs'), path = require('path');
+const core = require('../public/core/schema.js');
+const { loadAndMigrate } = require('../lib/startup');
+const { startServer, runServerOnce, tmpDir, rm, png } = require('./helpers');
+
+const sample = () => ({ areas: [{ id: 'a1' }], tasks: [{ id: 't1', areaId: 'a1' }], documents: [{ id: 'd1', fileId: 'aaaaaaaaaaaaaaaa' }] });
+
+describe('schema core', () => {
+  test('migrate runs steps in order on a copy', () => {
+    const src = sample(); const m = { 2: d => { d.x = 1; return d; }, 3: d => { d.y = d.x + 1; return d; } };
+    const r = core.migrate(src, 1, 3, m);
+    assert.equal(r.db.y, 2); assert.equal(src.x, undefined); assert.equal(r.db.schemaVersion, 3);
+  });
+  test('invariants catch lost records and lost file references', () => {
+    const a = sample(), b = sample();
+    assert.deepEqual(core.checkInvariants(a, b), []);
+    b.tasks = []; assert.ok(core.checkInvariants(a, b).length);
+    const c = sample(); c.documents[0].fileId = ''; assert.ok(core.checkInvariants(a, c).length);
+  });
+});
+
+describe('loadAndMigrate', () => {
+  const setup = db => { const d = tmpDir('mig'); fs.mkdirSync(path.join(d, 'files')); fs.writeFileSync(path.join(d, 'files', 'aaaaaaaaaaaaaaaa'), 'x'); fs.writeFileSync(path.join(d, 'db.json'), JSON.stringify(db)); return { d, o: { dbFile: path.join(d, 'db.json'), filesDir: path.join(d, 'files'), backupsDir: path.join(d, 'backups'), appVersion: 't' } }; };
+  test('same version: nothing happens, no backup', async () => {
+    const { d, o } = setup(sample()); const r = await loadAndMigrate(o);
+    assert.equal(r.migrated, null); assert.equal(fs.existsSync(o.backupsDir), false); rm(d);
+  });
+  test('upgrade writes a verified backup first and keeps all data', async () => {
+    const { d, o } = setup(sample());
+    const r = await loadAndMigrate(Object.assign({ schemaVersion: 2, migrations: { 2: x => { x.tasks.forEach(t => t.prio = 'normal'); return x; } } }, o));
+    assert.equal(r.db.tasks[0].prio, 'normal'); assert.ok(fs.existsSync(r.migrated.backup));
+    assert.equal(JSON.parse(fs.readFileSync(o.dbFile)).schemaVersion, 2); rm(d);
+  });
+  test('a migration that loses data is refused and db.json is untouched', async () => {
+    const { d, o } = setup(sample()); const before = fs.readFileSync(o.dbFile, 'utf8');
+    await assert.rejects(() => loadAndMigrate(Object.assign({ schemaVersion: 2, migrations: { 2: x => { x.tasks = []; return x; } } }, o)), /nothing was changed/);
+    assert.equal(fs.readFileSync(o.dbFile, 'utf8'), before); rm(d);
+  });
+  test('a migration that throws leaves db.json untouched', async () => {
+    const { d, o } = setup(sample()); const before = fs.readFileSync(o.dbFile, 'utf8');
+    await assert.rejects(() => loadAndMigrate(Object.assign({ schemaVersion: 2, migrations: { 2: () => { throw new Error('boom'); } } }, o)));
+    assert.equal(fs.readFileSync(o.dbFile, 'utf8'), before); rm(d);
+  });
+  test('newer data than the app understands is refused', async () => {
+    const { d, o } = setup(Object.assign(sample(), { schemaVersion: 99 }));
+    await assert.rejects(() => loadAndMigrate(o), /schema version 99/); rm(d);
+  });
+  test('unreadable db.json is kept aside, not overwritten', async () => {
+    const d = tmpDir('bad'); fs.writeFileSync(path.join(d, 'db.json'), '{broken');
+    const r = await loadAndMigrate({ dbFile: path.join(d, 'db.json'), filesDir: path.join(d, 'files'), backupsDir: path.join(d, 'b'), appVersion: 't' });
+    assert.equal(r.unreadable, true); assert.ok(fs.readdirSync(d).some(n => n.startsWith('db.json.unreadable-'))); rm(d);
+  });
+});
+
+describe('old data shapes load in the real server', () => {
+  const shapes = {
+    'v1.0 (areas, tasks, records only)': { areas: [{ id: 'aaaaaaaaaaaa', name: 'Kitchen' }], tasks: [{ id: 'bbbbbbbbbbbb', areaId: 'aaaaaaaaaaaa', title: 'T' }], records: [{ id: 'cccccccccccc', areaId: 'aaaaaaaaaaaa', title: 'R', date: '2024-01-01' }], documents: [] },
+    'v1.3 (no appliances or belongings)': { areas: [], tasks: [], records: [], documents: [], facts: [], projects: [{ id: 'dddddddddddd', title: 'P' }] },
+    'v1.6 (everything, with nulls)': { areas: [], tasks: [], records: [], documents: [], facts: [], projects: [], appliances: [{ id: 'eeeeeeeeeeee', name: 'Fridge' }], belongings: [{ id: 'ffffffffffff', name: 'TV' }], checks: [], settings: null },
+  };
+  for (const [name, db] of Object.entries(shapes)) test(name, async () => {
+    const d = tmpDir('shape'); fs.writeFileSync(path.join(d, 'db.json'), JSON.stringify(db));
+    const s = await startServer({ dataDir: d });
+    try {
+      const all = await s.api('GET', '/api/all');
+      for (const c of Object.keys(db)) if (Array.isArray(db[c])) assert.equal(all[c].length, db[c].length, c);
+      for (const c of ['appliances', 'belongings', 'checks', 'facts', 'projects']) assert.ok(Array.isArray(all[c]), c);
+      await s.api('POST', '/api/areas', { name: 'New' });
+    } finally { await s.stop(); rm(d); }
+  });
+  test('the server refuses to start on data from a newer version and changes nothing', async () => {
+    const d = tmpDir('newer'); const txt = JSON.stringify({ areas: [], schemaVersion: 99 }); fs.writeFileSync(path.join(d, 'db.json'), txt);
+    const r = await runServerOnce(d);
+    assert.notEqual(r.code, 0); assert.match(r.output, /schema version 99/);
+    assert.equal(fs.readFileSync(path.join(d, 'db.json'), 'utf8'), txt); rm(d);
+  });
+});

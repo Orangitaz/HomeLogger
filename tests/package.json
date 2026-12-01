@@ -1,0 +1,10 @@
+{
+  "name": "homelogger-tests",
+  "private": true,
+  "description": "Tests for HomeLogger. The app itself has no dependencies; only these tests use Playwright (browser tests).",
+  "scripts": {
+    "test": "node --test --test-concurrency=2",
+    "test:fast": "node --test --test-concurrency=4 api.test.js security.test.js backup.test.js archive.test.js migrate.test.js deploy.test.js"
+  },
+  "devDependencies": { "playwright": "^1.49.0" }
+}

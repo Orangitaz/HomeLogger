@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.7.0
+Foundation for the 2.0 redesign. No screens changed; this release makes your data safer.
+- **Full backups include your files.** Settings → "Download full backup" gives one `.tar.gz` with the database and every uploaded document/photo, plus a checksum manifest. Ordinary `tar` can open it. Restoring checks every checksum first, keeps a "pre-restore" backup, and rolls back if anything fails. Old database-only `.json` backups still restore.
+- The server makes a verified full backup weekly (keeps 4); set `HOMELOGGER_FULL_BACKUP_DAYS` to change it (0 turns it off).
+- Data now carries a schema version. Future upgrades run only after a verified backup, on a copy, and are refused if they would lose anything. Data from a newer version is never touched.
+- Files nothing refers to are moved to a quarantine folder after 24 h and purged after 30 days, never deleted at once.
+- Security: 5 wrong passwords lock that address for a minute (growing to 15), uploaded files can't run scripts in your browser (only images, PDF and plain text show inline), security headers and a content-security policy, an audit log (`audit.log`, `GET /api/audit`), the password is never logged, and a startup warning if none is set.
+- `GET /api/health` (no password) and a Docker health check.
+- Fixed: a crafted sync message could crash the server.
+- Real test suite in `tests/` (API, security, backup, migrations, browser) now runs on every push and gates the Docker build.
+
 ## 1.6.0
 - Barcode scanning for belongings (Android app): in Add item, tap 📷 Scan barcode. The scanner screen comes from Google Play services, so the app needs no camera permission. The product name and model are looked up and filled in (only into empty fields), and the barcode number is saved in the notes. If the lookup fails or the product isn't listed, you just type the name and the code is still kept.
 - Privacy: only the barcode number is sent, to upcitemdb.com (free lookups, about 100 a day). Nothing else leaves the phone.

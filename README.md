@@ -17,7 +17,15 @@ Self-hosted home maintenance, upgrades and document storage. Runs on TrueNAS (cu
 ```
 docker run -d -p 3000:3000 -v /mnt/pool/homelogger:/data ghcr.io/orangitaz/homelogger:latest
 ```
-Environment: `PORT` (3000), `DATA_DIR` (/data), `HOMELOGGER_PASSWORD` (optional; browser login with any username).
+Environment: `PORT` (3000), `DATA_DIR` (/data), `HOMELOGGER_PASSWORD` (optional; browser login with any username — set one if the port is reachable by anyone else), `HOMELOGGER_FULL_BACKUP_DAYS` (7; 0 = off).
+
+### Backups and safety
+- **Settings → Download full backup** saves `homelogger-backup-DATE.tar.gz` (database + all files + manifest). Keep a copy off the NAS. **Restore…** accepts it, and also old `.json` backups.
+- The server also writes a verified full backup weekly to `/data/backups`, and a pre-restore / pre-upgrade backup before anything risky.
+- Orphaned files go to `/data/quarantine` first. `/data/audit.log` records deletions, restores and settings changes.
+- `GET /api/health` answers without a password (used by the Docker health check).
+- Before upgrading a big install: `node tools/migrate-check.js backup.tar.gz` dry-runs the data upgrade on a copy.
+- Tests: `cd tests && npm install && npx playwright install chromium && npm test`. API reference: `docs/API.md`.
 
 ### Home Assistant / dashboards
 `GET /api/status` returns a small JSON summary: `overdue_tasks`, `due_soon_tasks` (next 14 days), `warranties_ending` and `documents_expiring` (next 45 days), `needs_attention` (the total), `next_task`, plus the lists behind each count. Set the container's `TZ` (for example `Pacific/Honolulu`) so "today" matches yours. If you set a password, send it with basic auth (any username).

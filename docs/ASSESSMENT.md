@@ -243,3 +243,9 @@ I will proceed with the **bold defaults** if you just say "go".
 6. **Version numbers**: **release each phase as 1.x on main, 2.0.0 at the end**, versus holding everything on the `redesign` branch until finished. The first lets you use each step on TrueNAS and the phone.
 
 If you can, download a backup from your TrueNAS install (Settings, Download backup) before Phase 1B and keep it. I will also ask you to run the migration dry-run on a copy of it.
+
+
+## Plan updates (after Phase 1)
+- **Clean-slate data structure allowed.** The owner has only test data, so the guided "sort your areas" migration is dropped. Old data is still archived (full backup) and the migration runner exists, but the new structure need not map old areas one-to-one.
+- Defaults confirmed: Home Assistant is server-side only; one shared password plus login page, sessions and audit log; reminders by webhook/HA/ntfy first, native Android notifications in Phase 7; vanilla JS with no build step; each phase ships as 1.x, 2.0.0 at the end.
+- Phase 1B (1.7.0) delivered: full backups with files, verified restore, schema versioning and migration runner, security hardening, health endpoint, repo test suite and CI gate.
