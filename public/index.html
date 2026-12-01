@@ -8,8 +8,13 @@
 <link rel="icon" href="/icon.svg">
 <title>HomeLogger</title>
 <style>
-:root{--bg:#0b0f17;--card:#141a26;--card2:#1b2333;--line:#263047;--tx:#e8edf7;--mut:#8b97b1;--acc:#2ee6a6;--acc2:#4aa8ff;--warn:#ffb84a;--bad:#ff5d6c;--r:16px}
-:root[data-theme=light]{--bg:#f3f5f9;--card:#fff;--card2:#eef1f7;--line:#dbe0ec;--tx:#141a26;--mut:#5d6985}
+:root{--bg:#0b0f17;--card:#141a26;--card2:#1b2333;--line:#263047;--tx:#e8edf7;--mut:#8b97b1;--acc:#2ee6a6;--acc2:#4aa8ff;--warn:#ffb84a;--bad:#ff5d6c;
+--acc-t:#2ee6a6;--link:#4aa8ff;--warn-t:#ffb84a;--bad-t:#ff6b79;--on-acc:#04130d;--shadow:0 8px 24px #0008;
+--r:16px;--r-s:12px;--s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--side:236px}
+:root[data-theme=light]{--bg:#f3f5f9;--card:#fff;--card2:#eef1f7;--line:#dbe0ec;--tx:#141a26;--mut:#56627d;--acc:#16b57f;--acc-t:#0a7a56;--link:#1560b8;--warn-t:#8a5700;--bad-t:#c0263a;--on-acc:#031a11;--shadow:0 8px 24px #2a364f33}
+@media(prefers-color-scheme:light){:root[data-theme=system]{--bg:#f3f5f9;--card:#fff;--card2:#eef1f7;--line:#dbe0ec;--tx:#141a26;--mut:#56627d;--acc:#16b57f;--acc-t:#0a7a56;--link:#1560b8;--warn-t:#8a5700;--bad-t:#c0263a;--on-acc:#031a11;--shadow:0 8px 24px #2a364f33}}
+:focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding-bottom:84px}
 header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
@@ -19,7 +24,7 @@ main{max-width:900px;margin:0 auto;padding:16px}
 nav.bot{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom));z-index:5}
 nav.bot button{flex:1;background:none;border:0;color:var(--mut);padding:6px;font-size:11px;cursor:pointer}
 nav.bot button span{display:block;font-size:22px}
-nav.bot button.on{color:var(--acc)}
+nav.bot button.on{color:var(--acc-t)}
 nav.bot button{position:relative}
 nav.bot button.upd::after{content:'';position:absolute;top:4px;left:calc(50% + 10px);width:9px;height:9px;border-radius:50%;background:var(--bad)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
@@ -32,9 +37,9 @@ nav.bot button.upd::after{content:'';position:absolute;top:4px;left:calc(50% + 1
 .area .cover{position:absolute;inset:0;background-size:cover;background-position:center;opacity:.28}
 .area>*{position:relative}
 .pill{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:var(--card2);color:var(--mut)}
-.pill.bad{background:color-mix(in srgb,var(--bad) 22%,transparent);color:var(--bad)}
-.pill.warn{background:color-mix(in srgb,var(--warn) 22%,transparent);color:var(--warn)}
-.pill.ok{background:color-mix(in srgb,var(--acc) 20%,transparent);color:var(--acc)}
+.pill.bad{background:color-mix(in srgb,var(--bad) 22%,transparent);color:var(--bad-t)}
+.pill.warn{background:color-mix(in srgb,var(--warn) 22%,transparent);color:var(--warn-t)}
+.pill.ok{background:color-mix(in srgb,var(--acc) 20%,transparent);color:var(--acc-t)}
 h2{font-size:15px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;margin:22px 0 10px;font-weight:600}
 .row{display:flex;align-items:center;gap:10px;padding:12px 14px;background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:8px}
 .row .grow{flex:1;min-width:0;overflow-wrap:anywhere}
@@ -43,12 +48,12 @@ h2{font-size:15px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em
 .row .s{font-size:13px;color:var(--mut)}
 .tabs{display:flex;gap:6px;overflow-x:auto;margin:0 -16px 14px;padding:0 16px;scrollbar-width:none}
 .tabs button{background:var(--card);border:1px solid var(--line);color:var(--mut);border-radius:99px;padding:8px 14px;white-space:nowrap;cursor:pointer;font-size:14px}
-.tabs button.on{background:var(--acc);color:#04130d;border-color:var(--acc);font-weight:650}
-.btn{background:var(--acc);color:#04130d;border:0;border-radius:12px;padding:10px 16px;font-weight:650;cursor:pointer;font-size:15px}
+.tabs button.on{background:var(--acc);color:var(--on-acc);border-color:var(--acc);font-weight:650}
+.btn{background:var(--acc);color:var(--on-acc);border:0;border-radius:12px;padding:10px 16px;font-weight:650;cursor:pointer;font-size:15px}
 .btn.sec{background:var(--card2);color:var(--tx)}
 .btn.bad{background:var(--bad);color:#fff}
 .btn.sm{padding:6px 12px;font-size:13px;border-radius:10px}
-.fab{position:fixed;right:18px;bottom:84px;width:56px;height:56px;border-radius:50%;background:var(--acc);color:#04130d;font-size:30px;border:0;box-shadow:0 8px 24px #0008;cursor:pointer;z-index:6}
+.fab{position:fixed;right:18px;bottom:84px;width:56px;height:56px;border-radius:50%;background:var(--acc);color:var(--on-acc);font-size:30px;border:0;box-shadow:var(--shadow);cursor:pointer;z-index:6}
 .sheet-bg{position:fixed;inset:0;background:#000a;z-index:20;display:flex;align-items:flex-end;justify-content:center}
 .sheet{background:var(--card);width:100%;max-width:560px;border-radius:22px 22px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto;animation:up .2s ease-out}
 @keyframes up{from{transform:translateY(40px);opacity:0}}
@@ -58,19 +63,19 @@ input,select,textarea{width:100%;background:var(--card2);border:1px solid var(--
 textarea{min-height:80px;resize:vertical}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
 .chip{background:var(--card2);border:1px solid var(--line);color:var(--tx);border-radius:99px;padding:5px 11px;font-size:13px;cursor:pointer}
-.chip.on{background:var(--acc);color:#04130d;border-color:var(--acc)}
+.chip.on{background:var(--acc);color:var(--on-acc);border-color:var(--acc)}
 .actions{display:flex;gap:8px;margin-top:16px}
 .actions .btn{flex:1}
 .empty{text-align:center;color:var(--mut);padding:36px 12px}
 .empty .big{font-size:42px}
 .toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--card2);border:1px solid var(--line);padding:10px 16px;border-radius:12px;z-index:30;display:flex;gap:12px;align-items:center}
-.toast button{background:none;border:0;color:var(--acc);font-weight:650;cursor:pointer}
+.toast button{background:none;border:0;color:var(--acc-t);font-weight:650;cursor:pointer}
 .banner{border:1px solid color-mix(in srgb,var(--warn) 50%,transparent);background:color-mix(in srgb,var(--warn) 10%,transparent);border-radius:var(--r);padding:12px 14px;margin-bottom:14px}
 .banner.bad{border-color:color-mix(in srgb,var(--bad) 50%,transparent);background:color-mix(in srgb,var(--bad) 10%,transparent)}
 .kv{display:grid;grid-template-columns:120px 1fr;gap:6px 12px;font-size:14px}
 .kv dt{color:var(--mut)}.kv dd{margin:0;word-break:break-word}
 .thumb{width:46px;height:46px;border-radius:10px;object-fit:cover;background:var(--card2);flex:none;display:grid;place-items:center;font-size:22px}
-a{color:var(--acc2)}
+a{color:var(--link)}
 .hero{display:flex;align-items:center;gap:14px;margin-bottom:14px}
 .hero .bigic{font-size:44px}
 .small{font-size:13px;color:var(--mut)}
@@ -93,20 +98,71 @@ label.pick input{width:auto;padding:0;border:0;background:none;margin-top:3px;fl
 .rep th{background:#f2f2f2;font-size:12px}
 .rep .nw{white-space:nowrap}.rep .r{text-align:right}.rep .small{color:#555}
 .rimgs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.rimgs img{height:90px;border-radius:6px;object-fit:cover}
+
+/* ---- app shell: sidebar on wide screens, bottom bar on phones ---- */
+#side{display:none}
+.crumbs{display:none;font-size:13px;color:var(--mut);gap:6px;align-items:center;flex-wrap:wrap}
+.crumbs a{color:var(--mut);text-decoration:none;cursor:pointer}.crumbs a:hover{color:var(--tx);text-decoration:underline}
+.crumbs span.sep{opacity:.6}
+.hd{flex:1;min-width:0}
+.gs{position:relative;display:none;width:min(340px,34vw)}
+.gs input{padding-left:34px}
+.gs::before{content:'🔍';position:absolute;left:11px;top:11px;font-size:14px;pointer-events:none}
+#gsr{position:absolute;top:46px;left:0;right:0;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);max-height:60vh;overflow:auto;display:none;z-index:30}
+#gsr .it{display:flex;gap:10px;align-items:center;padding:10px 12px;cursor:pointer;border-bottom:1px solid var(--line)}
+#gsr .it:last-child{border:0}#gsr .it:hover,#gsr .it.on{background:var(--card2)}
+#gsr .it .k{font-size:11px;color:var(--mut);margin-left:auto;text-transform:uppercase;letter-spacing:.05em;flex:none}
+#gsr .it .tt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.side-h{display:flex;align-items:center;gap:10px;padding:18px 18px 10px;font-weight:700;font-size:18px}
+#side button{display:flex;align-items:center;gap:12px;width:calc(100% - 16px);margin:2px 8px;padding:10px 12px;background:none;border:0;border-radius:12px;color:var(--mut);font-size:15px;cursor:pointer;text-align:left;position:relative}
+#side button span{font-size:19px;width:24px;text-align:center}
+#side button:hover{background:var(--card2);color:var(--tx)}
+#side button.on{background:color-mix(in srgb,var(--acc) 16%,transparent);color:var(--acc-t);font-weight:650}
+#side button.upd::after{content:'';width:8px;height:8px;border-radius:50%;background:var(--bad);margin-left:auto}
+.more-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.more-grid button{background:var(--card2);border:1px solid var(--line);color:var(--tx);border-radius:14px;padding:14px 6px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:13px;cursor:pointer;min-height:44px}
+.more-grid button span{font-size:26px}.more-grid button.on{border-color:var(--acc)}
+@media(min-width:760px){
+  body{padding-bottom:0;padding-left:64px}
+  #side{display:block;position:fixed;left:0;top:0;bottom:0;width:64px;background:var(--card);border-right:1px solid var(--line);overflow:auto;z-index:7;padding-top:8px}
+  #side .side-h b,#side button em{display:none}
+  #side button{font-size:0;justify-content:center;padding:12px 0;width:calc(100% - 12px);margin:2px 6px}
+  #side .side-h{justify-content:center;padding:12px 0}
+  nav.bot{display:none}
+  .gs{display:block}
+  .crumbs{display:flex}
+  .fab{bottom:24px}.toast{bottom:24px}
+  main{max-width:1100px;padding:24px}
+  header{padding:12px 24px}
+  #back{display:none!important}
+  .sheet-bg{align-items:center}.sheet{border-radius:22px}
+}
+@media(min-width:1100px){
+  body{padding-left:var(--side)}
+  #side{width:var(--side)}
+  #side .side-h{justify-content:flex-start;padding:18px}
+  #side .side-h b{display:inline}
+  #side button{font-size:15px;justify-content:flex-start;padding:10px 12px;width:calc(100% - 16px);margin:2px 8px}
+  #side button em{display:inline;font-style:normal}
+  .grid{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
+}
+@media print{#side,.gs,.crumbs{display:none!important}body{padding-left:0!important}}
 @media print{header,nav.bot,.fab,.noprint,.toast,.sheet-bg{display:none!important}body{background:#fff!important;padding:0!important}main{max-width:none;padding:0}.rep{border-radius:0;padding:0}.rep h2{break-after:avoid}.rep tr{break-inside:avoid}.rimgs img{height:110px}}
 </style>
 </head>
 <body>
+<aside id="side" aria-label="Sections"></aside>
 <header>
   <button class="ib" id="back" style="display:none" aria-label="Back">‹</button>
-  <h1 id="title">HomeLogger</h1>
+  <div class="hd"><div class="crumbs" id="crumbs" aria-label="Breadcrumb"></div><h1 id="title">HomeLogger</h1></div>
+  <div class="gs"><input id="gs" type="search" placeholder="Search everything  ( / )" aria-label="Search everything" autocomplete="off"><div id="gsr" role="listbox"></div></div>
 </header>
 <main id="app"></main>
-<nav class="bot" id="nav">
-  <button data-v="home"><span>🏠</span>Home</button>
+<nav class="bot" id="nav" aria-label="Main">
+  <button data-v="home"><span>📊</span>Dashboard</button>
   <button data-v="docs"><span>📁</span>Documents</button>
   <button data-v="search"><span>🔍</span>Search</button>
-  <button data-v="settings"><span>⚙️</span>Settings</button>
+  <button data-v="more"><span>☰</span>More</button>
 </nav>
 
 <script src="features.js"></script>
@@ -427,7 +483,7 @@ async function checkUpdate() {
     UPDATE_FILE = asset ? asset.name : 'homelogger.apk';
     const n = x => x.split('.').map(y => parseInt(y, 10) || 0), x = n(v), y = n(APP_VERSION);
     for (let i = 0; i < 3; i++) { if (x[i] > y[i]) { UPDATE = v; break; } if (x[i] < y[i]) break; }
-    document.querySelector('#nav button[data-v=settings]').classList.toggle('upd', !!UPDATE);
+    document.querySelector('#nav button[data-v=more]').classList.toggle('upd', !!UPDATE); renderShell();
     if (view.name === 'settings') render();
   } catch (e) {}
 }
@@ -661,7 +717,12 @@ function renderHome() {
       `<div class="row" data-doc="${x.d.id}"><div class="thumb">📄</div><div class="grow"><div class="t">${esc(x.d.title)}</div><div class="s">${esc(x.d.category || '')} · expires ${fmt(x.d.expires)}</div></div><span class="pill ${x.n < 0 ? 'bad' : 'warn'}">${x.n < 0 ? 'Expired' : x.n + 'd left'}</span></div>`).join('');
     if (att.length > 8) h += `<div class="small" style="margin:4px 0 12px">+ ${att.length - 8} more</div>`;
   }
-  h += '<h2>My home</h2>';
+  h += '<h2>My home</h2>' + areaGrid();
+  return h + '<button class="fab" id="fabArea" aria-label="Add area">+</button>';
+}
+
+function areaGrid() {
+  let h = '';
   if (!S.areas.length) h += '<div class="empty"><div class="big">🏠</div><p>Add the areas and systems you maintain:<br>HVAC, roof, water heater, kitchen…</p><button class="btn" id="addArea">Add your first area</button></div>';
   else {
     h += '<div class="grid">' + S.areas.slice().sort((a, b) => (a.order ?? 1e9) - (b.order ?? 1e9)).map(a => {
@@ -672,7 +733,10 @@ function renderHome() {
         <div class="st">${di ? '<span class="pill ' + di.cls + '">' + esc(di.txt) + '</span> ' + esc(ts[0].title) : S.tasks.filter(t => t.areaId === a.id).length ? 'All caught up' : 'No tasks yet'}</div></div>`;
     }).join('') + '</div>';
   }
-  return h + '<button class="fab" id="fabArea" aria-label="Add area">+</button>';
+  return h;
+}
+function renderMyHome() {
+  return '<div class="quick"><button data-go="info"><span>🆘</span>Home info</button><button data-go="season"><span>🍂</span>This season</button><button id="addArea"><span>➕</span>Add area</button></div>' + areaGrid() + '<button class="fab" id="fabArea" aria-label="Add area">+</button>';
 }
 
 function renderArea() {
@@ -774,24 +838,83 @@ function renderSettings() {
     <p class="small" id="syncStatus" style="margin-bottom:0">${esc(syncText())}</p></div>`;
   const alerts = LOCAL ? '' : `<h2>Alerts</h2><div class="card"><p class="small" style="margin-top:0">Optional webhook (Home Assistant, ntfy, etc.). Receives a daily POST when tasks are due or documents expire within 30 days.</p>
     <input id="hook" placeholder="https://…" value="${esc(S.settings.webhook || '')}"><div class="actions"><button class="btn" id="saveHook">Save</button></div></div>`;
-  return upd + sync + backup + alerts + `<h2>Appearance</h2><div class="card"><select id="theme"><option value="dark">Dark</option><option value="light">Light</option></select></div>
+  return upd + sync + backup + alerts + `<h2>Appearance</h2><div class="card"><select id="theme"><option value="dark">Dark</option><option value="light">Light</option><option value="system">Match my device</option></select></div>
     <h2>About</h2><div class="small" id="ver">HomeLogger ${LOCAL ? esc(APP_VERSION) : ''}</div>`;
 }
 
-const ROOTS = ['home', 'docs', 'search', 'settings'];
+// Sections of the app. Maintenance, Expenses and Contacts join this list in later releases, when they have real screens.
+const SECTIONS = [
+  { v: 'home', i: '📊', t: 'Dashboard' }, { v: 'myhome', i: '🏡', t: 'My Home' }, { v: 'appliances', i: '🔌', t: 'Equipment' },
+  { v: 'projects', i: '🏗️', t: 'Projects' }, { v: 'belongings', i: '🛋️', t: 'Inventory' }, { v: 'docs', i: '📁', t: 'Documents' },
+  { v: 'report', i: '📄', t: 'Reports' }, { v: 'settings', i: '⚙️', t: 'Settings' },
+];
+const ROOTS = [...SECTIONS.map(x => x.v), 'search'];
+const SECTION_OF = { area: 'myhome', info: 'myhome', project: 'projects', warranties: 'appliances', season: 'home', search: 'home' };
+const TITLES = { home: 'Dashboard', myhome: 'My Home', docs: 'Documents', search: 'Search', settings: 'Settings', info: 'Home info', projects: 'Projects', report: 'Reports', appliances: 'Equipment', warranties: 'Warranties', belongings: 'Inventory', season: 'This season' };
+const sectionOf = n => SECTION_OF[n] || n;
+function viewTitle(v) {
+  if (v.name === 'area') return (areaOf(v.id) || {}).name || 'Area';
+  if (v.name === 'project') return (S.projects.find(p => p.id === v.id) || {}).title || 'Project';
+  return TITLES[v.name] || 'HomeLogger';
+}
+function crumbList(v) {
+  const sec = sectionOf(v.name), out = [];
+  if (sec !== 'home') out.push({ t: 'Dashboard', v: 'home' });
+  if (sec !== v.name) out.push({ t: TITLES[sec] || '', v: sec });
+  else if (v.name === 'home') return [];
+  out.push({ t: viewTitle(v) });
+  return out;
+}
+function renderShell() {
+  const sec = sectionOf(view.name);
+  $('#side').innerHTML = '<div class="side-h"><span>🏠</span><b>HomeLogger</b></div>' + SECTIONS.map(x => `<button data-v="${x.v}" title="${x.t}" aria-label="${x.t}"${x.v === sec ? ' aria-current="page"' : ''} class="${x.v === sec ? 'on' : ''}${x.v === 'settings' && UPDATE ? ' upd' : ''}"><span>${x.i}</span><em>${x.t}</em></button>`).join('');
+  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.v === (sec === 'home' && view.name === 'search' ? 'search' : ['home', 'docs'].includes(sec) ? sec : 'more' )));
+  const cr = crumbList(view);
+  $('#crumbs').innerHTML = cr.map((c, i) => c.v ? `<a data-crumb="${c.v}" href="${hashOf({ name: c.v })}">${esc(c.t)}</a><span class="sep">›</span>` : `<span aria-current="page">${esc(c.t)}</span>`).join('');
+}
+function openMore() {
+  const sec = sectionOf(view.name);
+  sheet(`<h3>Menu</h3><div class="more-grid">${SECTIONS.map(x => `<button data-v="${x.v}" class="${x.v === sec ? 'on' : ''}"><span>${x.i}</span>${x.t}${x.v === 'settings' && UPDATE ? ' 🔴' : ''}</button>`).join('')}</div>`,
+    el => el.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { el.close(); navTo(b.dataset.v); }));
+}
+function navTo(name) { stack.length = 0; view = { name }; window.scrollTo(0, 0); render(); }
+
+// ----- address bar: every screen has a link, and the browser/phone Back button works -----
+const hashOf = v => '#/' + v.name + (v.id ? '/' + v.id : '');
+function parseHash() {
+  const m = /^#\/([a-z]+)(?:\/([a-f0-9]{6,32}))?$/.exec(location.hash || '');
+  if (!m) return { name: 'home' };
+  const name = m[1];
+  if (!(name in TITLES) && name !== 'area' && name !== 'project') return { name: 'home' };
+  if ((name === 'area' || name === 'project') && !m[2]) return { name: 'home' };
+  return m[2] ? { name, id: m[2] } : { name };
+}
+let depth = 0, popping = false;
+function syncUrl() {
+  if (popping) { popping = false; return; }
+  const h = hashOf(view);
+  if (location.hash === h) return;
+  if (!location.hash && !history.state) { history.replaceState({ d: 0, v: JSON.parse(JSON.stringify(view)) }, '', h); depth = 0; return; }
+  depth++; history.pushState({ d: depth, v: JSON.parse(JSON.stringify(view)) }, '', h);
+}
+window.addEventListener('popstate', e => {
+  view = e.state && e.state.v ? e.state.v : parseHash(); depth = e.state ? e.state.d : 0;
+  document.querySelector('.sheet-bg') && document.querySelector('.sheet-bg').remove();
+  popping = true; stack.length = 0; render();
+});
 function render() {
-  const nav = ROOTS.includes(view.name) ? view.name : 'home';
-  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.v === nav));
+  document.title = (view.name === 'home' ? '' : viewTitle(view) + ' · ') + 'HomeLogger';
+  renderShell();
   $('#back').style.display = ROOTS.includes(view.name) ? 'none' : '';
-  $('#title').textContent = view.name === 'area' ? (areaOf(view.id) || {}).name || '' : view.name === 'project' ? (S.projects.find(p => p.id === view.id) || {}).title || 'Project'
-    : { home: 'HomeLogger', docs: 'Documents', search: 'Search', settings: 'Settings', info: 'Home info', projects: 'Projects', report: 'History report', appliances: 'Appliances', warranties: 'Warranties', belongings: 'Belongings', season: 'This season' }[view.name];
+  $('#title').textContent = viewTitle(view);
   const app = $('#app');
   const scroll = window.scrollY;
-  app.innerHTML = { home: renderHome, area: renderArea, docs: renderDocs, search: renderSearch, settings: renderSettings, info: renderInfo, projects: renderProjects, project: renderProject, report: renderReport, appliances: renderAppliances, warranties: renderWarranties, belongings: renderBelongings, season: renderSeason }[view.name]();
+  app.innerHTML = { home: renderHome, myhome: renderMyHome, area: renderArea, docs: renderDocs, search: renderSearch, settings: renderSettings, info: renderInfo, projects: renderProjects, project: renderProject, report: renderReport, appliances: renderAppliances, warranties: renderWarranties, belongings: renderBelongings, season: renderSeason }[view.name]();
   if (view.name === 'search') { runSearch(view.q || ''); $('#q').oninput = e => { view.q = e.target.value; runSearch(view.q); }; $('#q').focus(); }
   if (view.name === 'settings') mountSettings();
   window.scrollTo(0, scroll);
   hydrate(app);
+  syncUrl();
 }
 
 function mountSettings() {
@@ -815,9 +938,15 @@ function mountSettings() {
     try { if (LOCAL) await localRestore(f); else await api('POST', '/api/restore', undefined, f); await load(); view = { name: 'home' }; render(); toast('Restored'); } catch (err) { alert('Restore failed: ' + err.message); }
   };
 }
-function applyTheme() { document.documentElement.dataset.theme = localStorage.getItem('hl-theme') || 'dark'; }
+function applyTheme() {
+  let t = 'dark'; try { t = localStorage.getItem('hl-theme') || 'dark'; } catch {}
+  document.documentElement.dataset.theme = t;
+  const light = t === 'light' || (t === 'system' && matchMedia('(prefers-color-scheme: light)').matches);
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = light ? '#f3f5f9' : '#0b0f17';
+}
+try { matchMedia('(prefers-color-scheme: light)').addEventListener('change', applyTheme); } catch {}
 
-function go(v) { stack.push(view); view = v; window.scrollTo(0, 0); render(); }
+function go(v) { view = v; window.scrollTo(0, 0); render(); }
 
 // ---------- Events ----------
 document.addEventListener('click', async e => {
@@ -853,8 +982,10 @@ document.addEventListener('click', async e => {
     await api('DELETE', '/api/areas/' + a.id); await load(); stack.length = 0; view = { name: 'home' }; render(); return toast('Area deleted');
   }
 });
-$('#back').onclick = () => { view = stack.pop() || { name: 'home' }; render(); };
-$('#nav').onclick = e => { const b = e.target.closest('button'); if (!b) return; stack.length = 0; view = { name: b.dataset.v }; render(); };
+$('#back').onclick = () => { if (depth > 0) history.back(); else { view = { name: 'home' }; render(); } };
+$('#nav').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.v === 'more') return openMore(); navTo(b.dataset.v); };
+$('#side').onclick = e => { const b = e.target.closest('button'); if (b) navTo(b.dataset.v); };
+$('#crumbs').onclick = e => { const a = e.target.closest('a[data-crumb]'); if (!a) return; e.preventDefault(); navTo(a.dataset.crumb); };
 
 function recordView(r) {
   const docs = S.documents.filter(d => d.recordId === r.id);
@@ -880,7 +1011,49 @@ function docView(d) {
   el => { el.querySelector('#edit').onclick = () => { el.close(); docForm(d.areaId, d); }; });
 }
 
+
+// ----- global search (top bar on wide screens; press / to jump to it) -----
+function searchAll(q, limit) {
+  q = q.toLowerCase().trim(); if (!q) return [];
+  const m = (...f) => f.some(x => String(x || '').toLowerCase().includes(q));
+  const out = [], add = (kind, icon, attr, id, title, sub) => out.push({ kind, icon, attr, id, title, sub });
+  for (const a of S.areas) if (m(a.name, ...Object.values(a.details || {}))) add('Area', a.icon || '🏠', 'data-area', a.id, a.name, '');
+  for (const x of S.appliances) if (m(x.name, x.brand, x.model, x.serial, x.store, x.notes)) add('Equipment', '🔌', 'data-appl', x.id, x.name, [x.brand, x.model].filter(Boolean).join(' '));
+  for (const t of S.tasks) if (m(t.title, t.notes)) add('Task', '⏰', 'data-task', t.id, t.title, (areaOf(t.areaId) || {}).name || '');
+  for (const r of S.records) if (m(r.title, r.vendor, r.parts, r.notes)) add('History', '🔧', 'data-rec', r.id, r.title, r.date || '');
+  for (const p of S.projects) if (m(p.title, p.notes)) add('Project', '🏗️', 'data-proj', p.id, p.title, '');
+  for (const b of S.belongings) if (m(b.name, b.room, b.serial, b.notes)) add('Inventory', '🛋️', 'data-bel', b.id, b.name, b.room || '');
+  for (const d of S.documents) if (m(d.title, d.category, d.notes, d.fileName)) add('Document', '📄', 'data-doc', d.id, d.title, d.category || '');
+  for (const f of S.facts) if (m(f.title, f.value, f.notes, f.category)) add('Home info', '🆘', 'data-fact', f.id, f.title, f.category || '');
+  return limit ? out.slice(0, limit) : out;
+}
+(function () {
+  const inp = $('#gs'), box = $('#gsr'); let sel = -1;
+  const close = () => { box.style.display = 'none'; sel = -1; };
+  const draw = () => {
+    const q = inp.value.trim(); if (!q) return close();
+    const r = searchAll(q, 12);
+    box.innerHTML = r.length ? r.map((x, i) => `<div class="it" role="option" ${x.attr}="${x.id}"><span>${esc(x.icon)}</span><span class="tt">${esc(x.title)}${x.sub ? ' <span class="small">· ' + esc(x.sub) + '</span>' : ''}</span><span class="k">${x.kind}</span></div>`).join('') : '<div class="it small">No matches</div>';
+    box.style.display = 'block'; sel = -1;
+  };
+  const mark = () => box.querySelectorAll('.it').forEach((e, i) => e.classList.toggle('on', i === sel));
+  inp.oninput = draw; inp.onfocus = draw;
+  inp.onkeydown = e => {
+    const items = box.querySelectorAll('.it[data-area],.it[data-appl],.it[data-task],.it[data-rec],.it[data-proj],.it[data-bel],.it[data-doc],.it[data-fact]');
+    if (e.key === 'ArrowDown') { sel = Math.min(sel + 1, items.length - 1); mark(); e.preventDefault(); }
+    else if (e.key === 'ArrowUp') { sel = Math.max(sel - 1, 0); mark(); e.preventDefault(); }
+    else if (e.key === 'Enter') { if (items[sel]) items[sel].click(); else { const q = inp.value; close(); inp.blur(); view = { name: 'search', q }; render(); } }
+    else if (e.key === 'Escape') { close(); inp.blur(); }
+  };
+  box.addEventListener('click', () => { close(); inp.value = ''; });
+  document.addEventListener('click', e => { if (!e.target.closest('.gs')) close(); }, true);
+  document.addEventListener('keydown', e => {
+    if (e.key === '/' && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName) && inp.offsetParent) { e.preventDefault(); inp.focus(); }
+  });
+})();
+
 applyTheme();
+view = parseHash(); depth = (history.state && history.state.d) || 0;
 (LOCAL ? localInit() : Promise.resolve()).then(load).then(render).then(() => scheduleSync(800)).then(checkUpdate).catch(e => { $('#app').innerHTML = '<div class="empty">Could not load data: ' + esc(e.message) + '</div>'; });
 </script>
 </body>

@@ -215,7 +215,7 @@ function renderProject() {
   h += '<div class="chips">' + Object.entries(PSTATUS).map(([k, l]) => `<span class="chip ${(p.status || 'planned') === k ? 'on' : ''}" data-pstatus="${k}">${l}</span>`).join('') + '</div>';
   if (spent || budget) {
     const over = budget && spent > budget;
-    h += `<div class="card" style="margin:8px 0"><div class="two"><div><div class="small">Spent</div><div class="big2" ${over ? 'style="color:var(--bad)"' : ''}>${money(spent)}</div></div><div><div class="small">Budget</div><div class="big2">${budget ? money(budget) : '—'}</div></div></div>${budget ? bar(Math.min(100, Math.round(100 * spent / budget))) : ''}</div>`;
+    h += `<div class="card" style="margin:8px 0"><div class="two"><div><div class="small">Spent</div><div class="big2" ${over ? 'style="color:var(--bad-t)"' : ''}>${money(spent)}</div></div><div><div class="small">Budget</div><div class="big2">${budget ? money(budget) : '—'}</div></div></div>${budget ? bar(Math.min(100, Math.round(100 * spent / budget))) : ''}</div>`;
   }
   if (p.notes) h += `<div class="card" style="margin:8px 0">${esc(p.notes)}</div>`;
   h += '<h2>Steps' + (pc != null ? ' · ' + pc + '%' : '') + '</h2>';

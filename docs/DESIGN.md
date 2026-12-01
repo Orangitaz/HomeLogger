@@ -1,0 +1,25 @@
+# HomeLogger design system (1.8)
+
+One stylesheet in `public/index.html`, no build step. Everything is driven by CSS variables on `:root`.
+
+## Tokens
+- **Colour:** `--bg --card --card2 --line --tx --mut` (surfaces and text), `--acc` (brand green, fills/buttons only), `--on-acc` (text on it), and *readable text variants* `--acc-t --link --warn-t --bad-t`. Use the `-t` variants for coloured **text**; `--acc/--warn/--bad` are for fills, borders and dots. `tests/shell.test.js` checks every text token against every surface at ≥ 4.5:1 (WCAG AA) in both themes.
+- **Themes:** `dark` (default), `light`, `system` (follows the device). Stored in `localStorage` key `hl-theme`; `applyTheme()` also updates the browser theme-colour.
+- **Spacing / radius / shadow:** `--s1…--s5` (4–24 px), `--r` 16 px, `--r-s` 12 px, `--shadow`.
+- **Type:** system font stack, 16 px body, 20 px page title, 15 px uppercase section labels.
+- **Focus & motion:** a visible 2 px focus ring on every control; animations are off for people who ask for reduced motion.
+
+## Layout
+| Width | Navigation |
+|---|---|
+| < 760 px (phone) | bottom bar: Dashboard · Documents · Search · Menu (Menu lists every section) |
+| 760–1099 px (tablet) | slim icon sidebar, top search box, breadcrumbs |
+| ≥ 1100 px (desktop) | full sidebar with labels, top search box, breadcrumbs |
+
+## Navigation model
+- `SECTIONS` (in `index.html`) is the single list that drives the sidebar, the Menu and the breadcrumbs. Sub-screens map to a section through `SECTION_OF`. New sections (Maintenance, Expenses, Contacts…) are added to the list only when they have real screens.
+- Every screen has an address: `#/<screen>` or `#/<screen>/<id>`. Back/Forward, reload, bookmarks and shared links work. Unknown or broken addresses fall back to the Dashboard.
+- Global search (`searchAll`) covers areas, equipment, tasks, history, projects, inventory, documents and home info. Press `/` to focus it on wide screens; ↑ ↓ Enter to open a result.
+
+## Components (existing class names)
+`.card .row .pill(.ok/.warn/.bad) .chip .btn(.sec/.bad/.sm) .banner .kv .empty .sheet .fab .tabs .grid`.

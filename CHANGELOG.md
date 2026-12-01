@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.8.0
+New app shell (the first step of the 2.0 redesign). Your data and features are unchanged.
+- **Desktop and tablet layout:** a sidebar (Dashboard, My Home, Equipment, Projects, Inventory, Documents, Reports, Settings) with breadcrumbs and a search box at the top; press `/` to search from anywhere. Phones keep the bottom bar, plus a Menu with every section.
+- **My Home** is now its own screen for your areas, with Home info and This season one tap away. "Appliances" is now called Equipment and "Belongings" Inventory.
+- Every screen has a link: Back/Forward, reload and bookmarks work, and the phone Back button steps through screens.
+- Global search now also finds projects, inventory and home info, and opens the item directly.
+- Themes: Dark, Light, or Match my device. Colours were adjusted so text is readable in both (checked by tests); focus outlines are visible and animations respect "reduce motion".
+- Design notes for developers in `docs/DESIGN.md`.
+
 ## 1.7.0
 Foundation for the 2.0 redesign. No screens changed; this release makes your data safer.
 - **Full backups include your files.** Settings → "Download full backup" gives one `.tar.gz` with the database and every uploaded document/photo, plus a checksum manifest. Ordinary `tar` can open it. Restoring checks every checksum first, keeps a "pre-restore" backup, and rolls back if anything fails. Old database-only `.json` backups still restore.

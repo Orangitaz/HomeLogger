@@ -34,14 +34,14 @@ describe('UI (server mode)', () => {
   });
 
   test('settings opens and offers the full backup download', async () => {
-    await page.click('#nav button[data-v=settings]');
+    await page.click('#nav button[data-v=more]'); await page.click('.more-grid [data-v=settings]');
     await page.waitForSelector('a[href="/api/backup/full"]');
     assert.deepEqual(errors, []);
   });
 
   test('search finds the area', async () => {
     await page.click('#nav button[data-v=search]');
-    await page.fill('input[type=search], input#q, input[placeholder*=earch]', 'Kitchen');
+    await page.fill('#q', 'Kitchen');
     await page.waitForSelector('text=Test Kitchen');
     assert.deepEqual(errors, []);
   });
