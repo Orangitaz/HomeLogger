@@ -81,7 +81,7 @@ function renderDashboard() {
   const empty = !S.areas.length && !(S.locations || []).length && !S.tasks.length && !S.appliances.length;
   return `<div class="cz" style="margin-bottom:4px"><div class="grow small">${new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</div><button class="btn sec sm" id="dashCustomize">⚙️ Customize</button></div>` +
     (empty ? `<div class="empty"><div class="big">🏡</div><p><b>Welcome to HomeLogger</b><br>Start by setting up your home, adding a system you maintain, or the equipment you own.</p><button class="btn" data-go="myhome">Set up my home</button> <button class="btn sec" data-go="appliances">Add equipment</button></div>` : '') +
-    `<div class="dash">${parts.join('')}</div><button class="fab" id="fabDash" aria-label="Add">+</button>`;
+    `<div class="dash">${parts.join('')}</div>`;
 }
 function dashCustomizeSheet() {
   const lay = dashLayout(); let order = lay.order.slice(); const hidden = new Set(lay.hidden);
@@ -109,11 +109,3 @@ function dashCustomizeSheet() {
   });
 }
 document.addEventListener('click', e => { if (e.target.closest('#dashCustomize')) dashCustomizeSheet(); });
-
-function dashAddSheet() {
-  const items = [['place', '📍 Place (room, floor, outdoor)', () => newLocationMenu('')], ['area', '🧰 System / area (HVAC, roof…)', () => areaForm()], ['appl', '🔌 Equipment', () => applianceForm()],
-    ['bel', '🛋️ Inventory item', () => belongingForm()], ['proj', '🏗️ Project', () => projectForm()], ['doc', '📎 Document / receipt', () => docForm('')]];
-  sheet('<h3>Add</h3><div class="actions" style="flex-direction:column">' + items.map(([k, l], i) => `<button class="btn ${i ? 'sec' : ''}" data-k="${k}">${l}</button>`).join('') + '</div>',
-    el => el.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { el.close(); items.find(x => x[0] === b.dataset.k)[2](); }));
-}
-document.addEventListener('click', e => { if (e.target.closest('#fabDash')) dashAddSheet(); });

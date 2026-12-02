@@ -43,6 +43,19 @@ describe('phone (local) mode', () => {
     assert.deepEqual(st.dashboard, { order: ['season'], hidden: ['spending'] });
   });
 
+  test('equipment links work on the phone: task done keeps it, delete unlinks but keeps history, state validated, labels use a homelogger:// code', async () => {
+    const ap = await call('POST', '/api/appliances', { name: 'Boiler', state: 'weird' }); assert.equal(ap.state, 'active');
+    const t = await call('POST', '/api/tasks', { title: 'Bleed radiators', intervalMonths: '12', applianceId: ap.id });
+    const done = await call('POST', '/api/tasks/' + t.id + '/done', {}); assert.equal(done.record.applianceId, ap.id);
+    assert.equal(await page.evaluate(id => labelLink('equipment', id), ap.id), 'homelogger://equipment/' + ap.id);
+    await page.evaluate(async () => { await load(); });
+    assert.equal(await page.evaluate(code => openFromCode(code), 'homelogger://equipment/' + ap.id), true);
+    assert.match(page.url(), new RegExp('#/equipment/' + ap.id));
+    await call('DELETE', '/api/appliances/' + ap.id);
+    const all = await call('GET', '/api/all');
+    assert.equal(all.tasks.find(x => x.id === t.id).applianceId, ''); assert.ok(all.records.some(r => r.id === done.record.id));
+  });
+
   test('old phone data (before places) upgrades on open: nothing lost, old copy kept', async () => {
     await page.evaluate(() => idb.put('kv', 'db', { areas: [{ id: 'aaaaaaaaaaaa', name: 'Kitchen', createdAt: 'x', updatedAt: 'x' }], tasks: [{ id: 'bbbbbbbbbbbb', areaId: 'aaaaaaaaaaaa', title: 'Filter' }],
       records: [{ id: 'cccccccccccc', title: 'Fixed', date: '2024-01-01', cost: 5 }], documents: [], facts: [], projects: [], appliances: [{ id: 'dddddddddddd', name: 'Fridge' }], belongings: [], checks: [], deleted: [], settings: { webhook: '' } }));

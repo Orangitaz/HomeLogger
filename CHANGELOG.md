@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.1.0
+- **One + button everywhere** (bottom-right on phones, "＋ Add" in the top bar on desktop). It knows where you are: on a place, equipment, project or system page, whatever you add there is filed to it automatically (the sheet says "Adding to …"), and the most useful action comes first.
+- **Equipment profiles.** Tapping equipment opens a full page: details, warranty, where it is, its maintenance tasks, photos and manuals, total spent on upkeep, and a **timeline** (purchase, warranty, every repair and task you finished, files added, what is coming up). From there you can log work, add tasks (or the suggested ones), add photos/manuals, **Retire** it (keeps all history) or delete it (its tasks and history are kept, just unlinked).
+- Maintenance tasks and history entries can now belong to a piece of equipment; finishing a task carries that over to the history entry.
+- **Printable QR labels** for equipment and places: Equipment → 🏷️ Labels. Sheet of labels (Letter), 2.25 × 1.25 in roll labels, or 4 × 2 in. A phone camera scan opens the item in HomeLogger (it uses your server's address). In the Android app, ⌖ Scan label on the Equipment screen opens an item from its label.
+- Bundled the open-source QR generator (MIT) in `public/vendor/`; tests decode the printed codes with a real QR reader.
+
 ## 2.0.0
 The big one: HomeLogger now understands the layout of your home, and the Dashboard is yours to arrange.
 - **My Home, room by room.** Add buildings, floors, rooms and outdoor areas (or tap "Set up my home" for a quick start, and add many rooms at once). Each place has a profile: size, ceiling height, flooring, wall and trim paint, windows, notes.

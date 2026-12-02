@@ -35,3 +35,8 @@ All endpoints are under `/api`, JSON in and out. If `HOMELOGGER_PASSWORD` is set
 - `locations`: `{ name, kind: building|floor|room|outdoor|other, parentId, icon, notes, details, order }`. A place cannot be moved inside itself (400). Deleting a place re-parents its children and re-links everything that pointed at it to its parent.
 - `tasks, records, documents, facts, projects, appliances, belongings` accept `locationIds: [placeId…]` (unknown ids are dropped). Completing a task copies its `locationIds` to the history record.
 - `PUT /api/settings` also accepts `dashboard: { order: [widgetId…], hidden: [widgetId…] }`.
+
+## Equipment links (2.1)
+- `tasks` and `records` accept `applianceId` (invalid ids become `""`). Completing a task copies its `applianceId` to the history record.
+- `appliances` accept `state` (`active` | `retired`, anything else becomes `active`) and `retiredDate`.
+- Deleting an appliance removes its documents; its tasks and records are kept with `applianceId: ""`.

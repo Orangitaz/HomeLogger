@@ -88,7 +88,7 @@ describe('My Home and Dashboard', () => {
   });
 
   test('dashboard Add button offers places, equipment and more', async () => {
-    await page.click('#fabDash'); const t = await page.locator('.sheet').innerText();
+    await page.click('#hdrAdd'); const t = await page.locator('.sheet').innerText();
     for (const w of ['Place', 'System', 'Equipment', 'Inventory', 'Project', 'Document']) assert.match(t, new RegExp(w));
     await page.click('.sheet [data-k=appl]'); await page.waitForSelector('.sheet [name=name]');
     assert.deepEqual(errors, []);

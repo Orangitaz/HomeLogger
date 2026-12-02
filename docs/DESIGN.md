@@ -27,3 +27,7 @@ One stylesheet in `public/index.html`, no build step. Everything is driven by CS
 ## Places and the Dashboard (2.0)
 - Places (`locations`) form a tree: building › floor › room, plus outdoor. Helpers in `public/locations.js` (`locWithin`, `itemsAt`, `locStats`) are loop-safe. Anything in `LOC_TYPES` can carry `locationIds`.
 - Dashboard widgets live in `public/dashboard.js` (`DASH_WIDGETS`). A widget returns `''` when it has no data. Rule: **no placeholder numbers** — every figure comes from the user's records.
+
+## Universal Add and labels (2.1)
+- `addContext()` (public/add.js) reads the current screen; `ctxBody()` fills `locationIds`, `areaId`, `projectId`, `applianceId` on anything created (only when the form left them empty). Per-screen floating buttons are hidden; one global button/“＋ Add” opens the Add sheet.
+- Labels (`public/equipment.js`) encode `<server>/#/equipment/<id>` or `#/location/<id>`; in the phone app without a server address they encode `homelogger://…`, which the in-app scanner understands (`openFromCode`).

@@ -75,8 +75,8 @@ describe('app shell', () => {
     await page.keyboard.type('zanussi'); await page.waitForSelector('#gsr .it');
     assert.match(await page.locator('#gsr').innerText(), /Zanussi Dishwasher/);
     await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
-    await page.waitForSelector('.sheet h3'); assert.match(await page.locator('.sheet h3').innerText(), /Zanussi/);
-    await page.keyboard.press('Escape'); await page.evaluate(() => document.querySelector('.sheet-bg') && document.querySelector('.sheet-bg').remove());
+    await page.waitForSelector('.hero'); assert.match(await page.locator('.hero').innerText(), /Zanussi/);
+    await page.keyboard.press('Escape');
     await page.fill('#gs', 'dishwasher filter'); await page.waitForSelector('#gsr .it');
     assert.match(await page.locator('#gsr').innerText(), /task/i);
     await page.fill('#gs', 'qqqq'); assert.match(await page.locator('#gsr').innerText(), /No matches/);

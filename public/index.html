@@ -146,7 +146,11 @@ label.pick input{width:auto;padding:0;border:0;background:none;margin-top:3px;fl
   #side button em{display:inline;font-style:normal}
   .grid{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
 }
-@media print{#side,.gs,.crumbs{display:none!important}body{padding-left:0!important}}
+#hdrAdd{display:none;white-space:nowrap}
+main .fab{display:none!important}
+.noadd #fabGlobal,.noadd #hdrAdd{display:none!important}
+@media(min-width:760px){#hdrAdd{display:block}#fabGlobal{display:none}}
+@media print{#fabGlobal,#hdrAdd{display:none!important}#side,.gs,.crumbs{display:none!important}body{padding-left:0!important}}
 @media print{header,nav.bot,.fab,.noprint,.toast,.sheet-bg{display:none!important}body{background:#fff!important;padding:0!important}main{max-width:none;padding:0}.rep{border-radius:0;padding:0}.rep h2{break-after:avoid}.rep tr{break-inside:avoid}.rimgs img{height:110px}}
 </style>
 </head>
@@ -155,6 +159,7 @@ label.pick input{width:auto;padding:0;border:0;background:none;margin-top:3px;fl
 <header>
   <button class="ib" id="back" style="display:none" aria-label="Back">‹</button>
   <div class="hd"><div class="crumbs" id="crumbs" aria-label="Breadcrumb"></div><h1 id="title">HomeLogger</h1></div>
+  <button class="btn" id="hdrAdd" aria-label="Add something">＋ Add</button>
   <div class="gs"><input id="gs" type="search" placeholder="Search everything  ( / )" aria-label="Search everything" autocomplete="off"><div id="gsr" role="listbox"></div></div>
 </header>
 <main id="app"></main>
@@ -164,12 +169,16 @@ label.pick input{width:auto;padding:0;border:0;background:none;margin-top:3px;fl
   <button data-v="search"><span>🔍</span>Search</button>
   <button data-v="more"><span>☰</span>More</button>
 </nav>
+<button class="fab" id="fabGlobal" aria-label="Add">+</button>
 
 <script src="core/schema.js"></script>
 <script src="features.js"></script>
 <script src="features2.js"></script>
 <script src="locations.js"></script>
 <script src="dashboard.js"></script>
+<script src="vendor/qrcode.js"></script>
+<script src="equipment.js"></script>
+<script src="add.js"></script>
 <script>
 'use strict';
 const LOCAL = !!window.AndroidBridge; // true inside the Android app: data lives on the phone
@@ -196,7 +205,7 @@ async function remoteApi(method, url, body, raw) {
   return r.json();
 }
 async function load() { S = await api('GET', '/api/all'); }
-const api = (...a) => (LOCAL ? localApi : remoteApi)(...a);
+const api = (m, u, b, ...rest) => (LOCAL ? localApi : remoteApi)(m, u, ctxBody(m, u, b), ...rest);
 
 // ---------- Standalone (Android) storage: IndexedDB ----------
 let LDB = null;
@@ -216,12 +225,12 @@ const rid = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), b => b.t
 const LKEYS = {
   locations: ['parentId', 'kind', 'name', 'icon', 'notes', 'details', 'order'],
   areas: ['name', 'icon', 'color', 'notes', 'coverId', 'details', 'order'],
-  tasks: ['locationIds', 'areaId', 'title', 'intervalMonths', 'nextDue', 'lastDone', 'notes'],
-  records: ['locationIds', 'areaId', 'projectId', 'type', 'date', 'title', 'vendor', 'notes', 'parts', 'cost'],
+  tasks: ['locationIds', 'applianceId', 'areaId', 'title', 'intervalMonths', 'nextDue', 'lastDone', 'notes'],
+  records: ['locationIds', 'applianceId', 'areaId', 'projectId', 'type', 'date', 'title', 'vendor', 'notes', 'parts', 'cost'],
   documents: ['locationIds', 'areaId', 'recordId', 'projectId', 'factId', 'applianceId', 'belongingId', 'category', 'title', 'notes', 'expires', 'fileId', 'fileName', 'mime', 'size'],
   facts: ['locationIds', 'category', 'title', 'value', 'notes'],
   projects: ['locationIds', 'areaId', 'title', 'status', 'notes', 'startDate', 'endDate', 'budget', 'checklist'],
-  appliances: ['locationIds', 'areaId', 'name', 'brand', 'model', 'serial', 'purchaseDate', 'warrantyEnd', 'price', 'store', 'notes'],
+  appliances: ['locationIds', 'areaId', 'name', 'brand', 'model', 'serial', 'purchaseDate', 'warrantyEnd', 'price', 'store', 'notes', 'state', 'retiredDate'],
   belongings: ['locationIds', 'room', 'name', 'qty', 'value', 'purchaseDate', 'serial', 'notes'],
   checks: ['key', 'done'],
 };
@@ -234,7 +243,8 @@ function addMonths(dateStr, m) {
 }
 // Keep the place tree and links tidy after a sync (no links to deleted places, no loops).
 function tidyLocal() {
-  let ch = false; const ids = new Set(LDB.locations.map(l => l.id));
+  let ch = false; const apIds = new Set(LDB.appliances.map(a => a.id));
+  for (const c of ['tasks', 'records']) for (const x of LDB[c]) if (x.applianceId && !apIds.has(x.applianceId)) { x.applianceId = ''; ch = true; } const ids = new Set(LDB.locations.map(l => l.id));
   for (const l of LDB.locations) {
     if (l.parentId && !ids.has(l.parentId)) { l.parentId = ''; ch = true; }
     const seen = new Set([l.id]); let p = l.parentId;
@@ -273,6 +283,8 @@ async function localApi(method, url, body, raw) {
   const CLEAN = {
     locationIds: v => [...new Set((Array.isArray(v) ? v : []).filter(x => typeof x === 'string' && HEXID.test(x) && LDB.locations.some(l => l.id === x)))].slice(0, 40),
     parentId: v => (typeof v === 'string' && HEXID.test(v) ? v : ''),
+    applianceId: v => (typeof v === 'string' && HEXID.test(v) ? v : ''),
+    state: v => (v === 'retired' ? 'retired' : 'active'),
     kind: v => (HLCore.LOCATION_KINDS.includes(v) ? v : 'room'),
     details: v => { const o = {}; if (v && typeof v === 'object' && !Array.isArray(v)) for (const [k, x] of Object.entries(v).slice(0, 60)) if (typeof x === 'string' || typeof x === 'number') o[String(k).slice(0, 60)] = String(x).slice(0, 500); return o; },
   };
@@ -295,7 +307,7 @@ async function localApi(method, url, body, raw) {
     if (a === 'tasks' && c === 'done' && method === 'POST') {
       const date = (body && body.date) || today();
       item.lastDone = date; item.nextDue = item.intervalMonths ? addMonths(date, parseInt(item.intervalMonths, 10)) : ''; item.updatedAt = now();
-      const rec = { id: rid(), createdAt: item.updatedAt, updatedAt: item.updatedAt, areaId: item.areaId, type: 'maintenance', date, title: item.title, locationIds: (item.locationIds || []).slice(), vendor: (body && body.vendor) || '', notes: (body && body.notes) || '', parts: '' };
+      const rec = { id: rid(), createdAt: item.updatedAt, updatedAt: item.updatedAt, areaId: item.areaId, type: 'maintenance', applianceId: item.applianceId || '', date, title: item.title, locationIds: (item.locationIds || []).slice(), vendor: (body && body.vendor) || '', notes: (body && body.notes) || '', parts: '' };
       LDB.records.push(rec); await lsave(); return { task: item, record: rec };
     }
     if (method === 'PUT') {
@@ -331,7 +343,10 @@ async function localApi(method, url, body, raw) {
         drop('documents', d => d.areaId === item.id || recs.has(d.recordId) || projs.has(d.projectId));
         if (item.coverId) await idb.del('files', item.coverId);
         for (const x of LDB.appliances) if (x.areaId === item.id) { x.areaId = ''; x.updatedAt = now(); } // keep the appliance, just unlink
-      } else if (a === 'appliances') drop('documents', d => d.applianceId === item.id);
+      } else if (a === 'appliances') {
+        drop('documents', d => d.applianceId === item.id);
+        for (const c of ['tasks', 'records']) for (const x of LDB[c]) if (x.applianceId === item.id) { x.applianceId = ''; x.updatedAt = now(); } // keep the history, just unlink
+      }
       else if (a === 'belongings') drop('documents', d => d.belongingId === item.id);
       else if (a === 'records') drop('documents', d => d.recordId === item.id);
       else if (a === 'facts') drop('documents', d => d.factId === item.id);
@@ -907,12 +922,13 @@ const SECTIONS = [
   { v: 'report', i: '📄', t: 'Reports' }, { v: 'settings', i: '⚙️', t: 'Settings' },
 ];
 const ROOTS = [...SECTIONS.map(x => x.v), 'search'];
-const SECTION_OF = { location: 'myhome', area: 'myhome', info: 'myhome', project: 'projects', warranties: 'appliances', season: 'home', search: 'home' };
-const TITLES = { location: 'Place', home: 'Dashboard', myhome: 'My Home', docs: 'Documents', search: 'Search', settings: 'Settings', info: 'Home info', projects: 'Projects', report: 'Reports', appliances: 'Equipment', warranties: 'Warranties', belongings: 'Inventory', season: 'This season' };
+const SECTION_OF = { equipment: 'appliances', labels: 'appliances', location: 'myhome', area: 'myhome', info: 'myhome', project: 'projects', warranties: 'appliances', season: 'home', search: 'home' };
+const TITLES = { equipment: 'Equipment', labels: 'Labels', location: 'Place', home: 'Dashboard', myhome: 'My Home', docs: 'Documents', search: 'Search', settings: 'Settings', info: 'Home info', projects: 'Projects', report: 'Reports', appliances: 'Equipment', warranties: 'Warranties', belongings: 'Inventory', season: 'This season' };
 const sectionOf = n => SECTION_OF[n] || n;
 function viewTitle(v) {
   if (v.name === 'area') return (areaOf(v.id) || {}).name || 'Area';
   if (v.name === 'location') return (locOf(v.id) || {}).name || 'Place';
+  if (v.name === 'equipment') return (S.appliances.find(x => x.id === v.id) || {}).name || 'Equipment';
   if (v.name === 'project') return (S.projects.find(p => p.id === v.id) || {}).title || 'Project';
   return TITLES[v.name] || 'HomeLogger';
 }
@@ -926,6 +942,7 @@ function crumbList(v) {
   return out;
 }
 function renderShell() {
+  document.body.classList.toggle('noadd', ['settings', 'report', 'search', 'labels'].includes(view.name));
   const sec = sectionOf(view.name);
   $('#side').innerHTML = '<div class="side-h"><span>🏠</span><b>HomeLogger</b></div>' + SECTIONS.map(x => `<button data-v="${x.v}" title="${x.t}" aria-label="${x.t}"${x.v === sec ? ' aria-current="page"' : ''} class="${x.v === sec ? 'on' : ''}${x.v === 'settings' && UPDATE ? ' upd' : ''}"><span>${x.i}</span><em>${x.t}</em></button>`).join('');
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.v === (sec === 'home' && view.name === 'search' ? 'search' : ['home', 'docs'].includes(sec) ? sec : 'more' )));
@@ -946,7 +963,7 @@ function parseHash() {
   if (!m) return { name: 'home' };
   const name = m[1];
   if (!(name in TITLES) && name !== 'area' && name !== 'project') return { name: 'home' };
-  if ((name === 'area' || name === 'project' || name === 'location') && !m[2]) return { name: 'home' };
+  if ((name === 'area' || name === 'project' || name === 'location' || name === 'equipment') && !m[2]) return { name: 'home' };
   return m[2] ? { name, id: m[2] } : { name };
 }
 let depth = 0, popping = false;
@@ -969,7 +986,7 @@ function render() {
   $('#title').textContent = viewTitle(view);
   const app = $('#app');
   const scroll = window.scrollY;
-  app.innerHTML = { home: renderDashboard, myhome: renderMyHome, location: renderLocation, area: renderArea, docs: renderDocs, search: renderSearch, settings: renderSettings, info: renderInfo, projects: renderProjects, project: renderProject, report: renderReport, appliances: renderAppliances, warranties: renderWarranties, belongings: renderBelongings, season: renderSeason }[view.name]();
+  app.innerHTML = { home: renderDashboard, myhome: renderMyHome, location: renderLocation, equipment: renderEquipment, labels: renderLabels, area: renderArea, docs: renderDocs, search: renderSearch, settings: renderSettings, info: renderInfo, projects: renderProjects, project: renderProject, report: renderReport, appliances: renderAppliances, warranties: renderWarranties, belongings: renderBelongings, season: renderSeason }[view.name]();
   if (view.name === 'search') { runSearch(view.q || ''); $('#q').oninput = e => { view.q = e.target.value; runSearch(view.q); }; $('#q').focus(); }
   if (view.name === 'settings') mountSettings();
   window.scrollTo(0, scroll);

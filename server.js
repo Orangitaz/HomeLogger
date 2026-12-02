@@ -125,15 +125,15 @@ const COLLECTIONS = {
   // Places in the home: building > floor > room, plus outdoor areas. Items link to them through `locationIds`.
   locations: ['parentId', 'kind', 'name', 'icon', 'notes', 'details', 'order'],
   areas: ['name', 'icon', 'color', 'notes', 'coverId', 'details', 'order'],
-  tasks: ['locationIds', 'areaId', 'title', 'intervalMonths', 'nextDue', 'lastDone', 'notes'],
-  records: ['locationIds', 'areaId', 'projectId', 'type', 'date', 'title', 'vendor', 'notes', 'parts', 'cost'],
+  tasks: ['locationIds', 'applianceId', 'areaId', 'title', 'intervalMonths', 'nextDue', 'lastDone', 'notes'],
+  records: ['locationIds', 'applianceId', 'areaId', 'projectId', 'type', 'date', 'title', 'vendor', 'notes', 'parts', 'cost'],
   documents: ['locationIds', 'areaId', 'recordId', 'projectId', 'factId', 'applianceId', 'belongingId', 'category', 'title', 'notes', 'expires', 'fileId', 'fileName', 'mime', 'size'],
   // Home info: shutoff locations, paint colors, sizes, contacts... (photos are documents with factId)
   facts: ['locationIds', 'category', 'title', 'value', 'notes'],
   // Upgrade projects with status, checklist and budget (before/after photos are documents with projectId)
   projects: ['locationIds', 'areaId', 'title', 'status', 'notes', 'startDate', 'endDate', 'budget', 'checklist'],
   // Appliance & system register (nameplate photos and manuals are documents with applianceId)
-  appliances: ['locationIds', 'areaId', 'name', 'brand', 'model', 'serial', 'purchaseDate', 'warrantyEnd', 'price', 'store', 'notes'],
+  appliances: ['locationIds', 'areaId', 'name', 'brand', 'model', 'serial', 'purchaseDate', 'warrantyEnd', 'price', 'store', 'notes', 'state', 'retiredDate'],
   // Belongings inventory for insurance (photos are documents with belongingId)
   belongings: ['locationIds', 'room', 'name', 'qty', 'value', 'purchaseDate', 'serial', 'notes'],
   // Seasonal checklist ticks: key = "<year>-<season>:<job>"
@@ -152,6 +152,8 @@ function cleanSettings(body) {
 const CLEAN = {
   locationIds: v => [...new Set((Array.isArray(v) ? v : []).filter(x => typeof x === 'string' && HEX.test(x)))].slice(0, 40),
   parentId: v => (typeof v === 'string' && HEX.test(v) ? v : ''),
+  applianceId: v => (typeof v === 'string' && HEX.test(v) ? v : ''),
+  state: v => (v === 'retired' ? 'retired' : 'active'),
   kind: v => (LOCATION_KINDS.includes(v) ? v : 'room'),
   details: v => { const o = {}; if (v && typeof v === 'object' && !Array.isArray(v)) for (const [k, x] of Object.entries(v).slice(0, 60)) if (typeof x === 'string' || typeof x === 'number') o[String(k).slice(0, 60)] = String(x).slice(0, 500); return o; },
 };
@@ -196,6 +198,8 @@ const fileExists = fid => HEX.test(fid || '') && fs.existsSync(path.join(FILES, 
 // Remove items whose parent (area, work entry, project, home-info item) no longer exists, e.g. after a sync merge.
 // Locations: keep the tree and the links tidy (no dangling ids, no loops).
 function tidyLocations() {
+  const apIds = new Set(db.appliances.map(a => a.id));
+  for (const c of ['tasks', 'records']) for (const x of db[c]) if (x.applianceId && !apIds.has(x.applianceId)) { x.applianceId = ''; stamp(x); }
   const ids = new Set(db.locations.map(l => l.id));
   for (const l of db.locations) {
     if (l.parentId && !ids.has(l.parentId)) { l.parentId = ''; stamp(l); }
@@ -236,6 +240,9 @@ function cascade(col, item) {
     for (const c of LOCATION_LINKED) for (const x of db[c]) if ((x.locationIds || []).includes(item.id)) {
       x.locationIds = [...new Set(x.locationIds.map(i => (i === item.id ? up : i)).filter(Boolean))]; x.updatedAt = now(); stamp(x);
     }
+  } else if (col === 'appliances') {
+    drop('documents', d => d.applianceId === item.id);
+    for (const c of ['tasks', 'records']) for (const x of db[c]) if (x.applianceId === item.id) { x.applianceId = ''; x.updatedAt = now(); stamp(x); } // keep the history, just unlink
   } else if (col === 'areas') {
     drop('tasks', t => t.areaId === item.id);
     const recs = drop('records', r => r.areaId === item.id);
@@ -243,8 +250,7 @@ function cascade(col, item) {
     drop('documents', d => d.areaId === item.id || recs.has(d.recordId) || projs.has(d.projectId));
     if (item.coverId) removeFile(item.coverId);
     for (const x of db.appliances) if (x.areaId === item.id) { x.areaId = ''; x.updatedAt = now(); stamp(x); }
-  } else if (col === 'appliances') drop('documents', d => d.applianceId === item.id);
-  else if (col === 'belongings') drop('documents', d => d.belongingId === item.id);
+  } else if (col === 'belongings') drop('documents', d => d.belongingId === item.id);
   else if (col === 'records') drop('documents', d => d.recordId === item.id);
   else if (col === 'facts') drop('documents', d => d.factId === item.id);
   else if (col === 'projects') {
@@ -636,7 +642,7 @@ const server = http.createServer(async (req, res) => {
       let rec = null;
       if (body.log !== false) {
         const created = now();
-        rec = { id: id(), createdAt: created, updatedAt: created, areaId: t.areaId, type: 'maintenance', date, title: t.title, vendor: body.vendor || '', notes: body.notes || '', parts: '', locationIds: (t.locationIds || []).slice() };
+        rec = { id: id(), createdAt: created, updatedAt: created, applianceId: t.applianceId || '', areaId: t.areaId, type: 'maintenance', date, title: t.title, vendor: body.vendor || '', notes: body.notes || '', parts: '', locationIds: (t.locationIds || []).slice() };
         db.records.push(stamp(rec));
       }
       save();

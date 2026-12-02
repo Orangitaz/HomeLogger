@@ -46,13 +46,13 @@ const warrantyInfo = x => {
 function applRow(x) {
   const w = warrantyInfo(x), ph = applPhotos(x).find(d => (d.mime || '').startsWith('image/'));
   return `<div class="row" data-appl="${x.id}">${ph ? '<img class="thumb" loading="lazy" src="' + fileUrl(ph.fileId) + '">' : '<div class="thumb">🔌</div>'}<div class="grow"><div class="t">${esc(x.name)}</div>
-    <div class="s">${esc([x.brand, x.model].filter(Boolean).join(' · ') || 'No model yet')}${x.areaId && areaOf(x.areaId) ? ' · ' + esc(areaOf(x.areaId).name) : ''}</div></div>${w ? '<span class="pill ' + w.cls + '">' + esc(w.txt) + '</span>' : ''}</div>`;
+    <div class="s">${esc([x.brand, x.model].filter(Boolean).join(' · ') || 'No model yet')}${x.areaId && areaOf(x.areaId) ? ' · ' + esc(areaOf(x.areaId).name) : ''}${locNames(x.locationIds).length ? ' · 📍 ' + esc(locNames(x.locationIds).join(', ')) : ''}</div></div>${x.state === 'retired' ? '<span class="pill">Retired</span>' : w ? '<span class="pill ' + w.cls + '">' + esc(w.txt) + '</span>' : ''}</div>`;
 }
 function renderAppliances() {
   const list = S.appliances.slice().sort((a, b) => String(a.name).localeCompare(String(b.name)));
   if (!list.length) return `<div class="empty"><div class="big">🔌</div><p>List your appliances and systems with model, serial number and warranty.<br>Snap the nameplate and the app can read the model and serial for you.</p><button class="btn" id="fabAppl2">Add your first appliance</button></div><button class="fab" id="fabAppl">+</button>`;
   const soon = list.filter(x => { const w = warrantyInfo(x); return w && w.n >= 0 && w.n <= 90; }).length;
-  return `<div class="actions" style="margin:0 0 8px"><button class="btn sec" data-go="warranties">🛡️ Warranties${soon ? ' · ' + soon + ' ending soon' : ''}</button></div>` + list.map(applRow).join('') + '<button class="fab" id="fabAppl">+</button>';
+  return `<div class="actions" style="margin:0 0 8px"><button class="btn sec" data-go="warranties">🛡️ Warranties${soon ? ' · ' + soon + ' ending soon' : ''}</button><button class="btn sec" data-go="labels">🏷️ Labels</button>${LOCAL ? '<button class="btn sec" id="scanLabel">⌖ Scan label</button>' : ''}</div>` + list.map(applRow).join('') + '<button class="fab" id="fabAppl">+</button>';
 }
 function renderWarranties() {
   const withW = S.appliances.filter(x => x.warrantyEnd), none = S.appliances.filter(x => !x.warrantyEnd);
@@ -187,7 +187,7 @@ function applianceTasksSheet(x) {
       let aid = sel.value;
       if (aid === '__new') { const a = await api('POST', '/api/areas', { name: x.name, icon: m.icon, color: '' }); aid = a.id; }
       if (x.areaId !== aid) await api('PUT', '/api/appliances/' + x.id, { areaId: aid });
-      for (const [title, iv] of picks) await api('POST', '/api/tasks', { areaId: aid, title, intervalMonths: iv, nextDue: addMonths(today(), parseInt(iv, 10)), notes: 'For: ' + x.name + (x.model ? ' (' + x.model + ')' : '') });
+      for (const [title, iv] of picks) await api('POST', '/api/tasks', { areaId: aid, applianceId: x.id, locationIds: (x.locationIds || []).slice(), title, intervalMonths: iv, nextDue: addMonths(today(), parseInt(iv, 10)), notes: 'For: ' + x.name + (x.model ? ' (' + x.model + ')' : '') });
       el.close(); await load(); render(); toast(picks.length + (picks.length === 1 ? ' task added' : ' tasks added'));
     };
   });
@@ -383,7 +383,7 @@ function searchExtra2(q) {
 document.addEventListener('click', e => {
   const q = s => e.target.closest(s); let el;
   if (q('[data-sk]') || q('label.pick')) return; // checkbox rows are handled by the change event
-  if ((el = q('[data-appl]'))) return applianceView(S.appliances.find(x => x.id === el.dataset.appl));
+  if ((el = q('[data-appl]'))) return go({ name: 'equipment', id: el.dataset.appl });
   if ((el = q('[data-bel]'))) return belongingView(S.belongings.find(x => x.id === el.dataset.bel));
   if (q('#fabAppl') || q('#fabAppl2')) return applianceForm();
   if (q('#fabBel') || q('#fabBel2')) return belongingForm();
