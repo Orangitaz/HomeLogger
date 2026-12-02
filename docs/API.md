@@ -40,3 +40,6 @@ All endpoints are under `/api`, JSON in and out. If `HOMELOGGER_PASSWORD` is set
 - `tasks` and `records` accept `applianceId` (invalid ids become `""`). Completing a task copies its `applianceId` to the history record.
 - `appliances` accept `state` (`active` | `retired`, anything else becomes `active`) and `retiredDate`.
 - Deleting an appliance removes its documents; its tasks and records are kept with `applianceId: ""`.
+
+## Equipment types (2.1.1)
+- `appliances.category`: one of `kitchen, laundry, hvac, water, electrical, structure, outdoor, safety, garage, other`; anything else is stored as `""` (the app then guesses from the name).

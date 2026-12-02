@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.1
+- **Equipment types.** Every piece of equipment now has a type: Kitchen, Laundry, Heating & Cooling, Water & Plumbing, Electrical & Network, Structure & Exterior (roof, siding, windows, gutters, deck…), Outdoor, Safety, Garage & Doors, Other. The Equipment list is grouped by type with filter chips; the Add form shows each type's usual examples as quick picks; leaving the type empty makes the app guess it from the name (existing items are placed the same way, nothing to migrate).
+- New suggested maintenance tasks for roof, gutters, windows, siding, deck, chimney, water filters and fire extinguishers.
+
 ## 2.1.0
 - **One + button everywhere** (bottom-right on phones, "＋ Add" in the top bar on desktop). It knows where you are: on a place, equipment, project or system page, whatever you add there is filed to it automatically (the sheet says "Adding to …"), and the most useful action comes first.
 - **Equipment profiles.** Tapping equipment opens a full page: details, warranty, where it is, its maintenance tasks, photos and manuals, total spent on upkeep, and a **timeline** (purchase, warranty, every repair and task you finished, files added, what is coming up). From there you can log work, add tasks (or the suggested ones), add photos/manuals, **Retire** it (keeps all history) or delete it (its tasks and history are kept, just unlinked).

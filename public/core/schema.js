@@ -11,6 +11,8 @@
   // Collections whose items can be linked to one or more locations.
   const LOCATION_LINKED = ['tasks', 'records', 'documents', 'facts', 'projects', 'appliances', 'belongings'];
   const LOCATION_KINDS = ['building', 'floor', 'room', 'outdoor', 'other'];
+  // Types of equipment. Stored as the key in `category`; an empty value means "not set" (the app guesses from the name).
+  const APPLIANCE_CATEGORIES = ['kitchen', 'laundry', 'hvac', 'water', 'electrical', 'structure', 'outdoor', 'safety', 'garage', 'other'];
   // target version -> function(db) that upgrades a COPY of the data by one version.
   const MIGRATIONS = {
     2: db => {
@@ -49,5 +51,5 @@
     return problems;
   }
 
-  return { SCHEMA_VERSION, MIGRATIONS, LOCATION_LINKED, LOCATION_KINDS, migrate, checkInvariants };
+  return { SCHEMA_VERSION, MIGRATIONS, LOCATION_LINKED, LOCATION_KINDS, APPLIANCE_CATEGORIES, migrate, checkInvariants };
 });

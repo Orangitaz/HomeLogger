@@ -3,6 +3,28 @@
 // Loaded after features.js and before the main script; uses the main script's helpers when called.
 
 // ---------- Appliance register ----------
+// Types of equipment: icon, label and the usual examples (shown as quick picks when naming something new).
+const APPL_CATS = {
+  kitchen: ['🍳', 'Kitchen', ['Refrigerator', 'Dishwasher', 'Range / oven', 'Microwave', 'Range hood', 'Garbage disposal', 'Freezer']],
+  laundry: ['🧺', 'Laundry', ['Washer', 'Dryer']],
+  hvac: ['🌡️', 'Heating & Cooling', ['Furnace', 'Air conditioner', 'Heat pump', 'Thermostat', 'Fireplace / wood stove', 'Humidifier', 'Dehumidifier', 'Air purifier', 'Ventilation fan']],
+  water: ['🚰', 'Water & Plumbing', ['Water heater', 'Water softener', 'Sump pump', 'Well pump', 'Water filter']],
+  electrical: ['⚡', 'Electrical & Network', ['Electrical panel', 'Generator', 'EV charger', 'Surge protector', 'Solar / battery', 'Router / network']],
+  structure: ['🏠', 'Structure & Exterior', ['Roof', 'Siding', 'Windows', 'Exterior doors', 'Gutters', 'Deck', 'Foundation', 'Chimney']],
+  outdoor: ['🌳', 'Outdoor', ['Lawn mower', 'Pool equipment', 'Irrigation system', 'Fence', 'Shed']],
+  safety: ['🧯', 'Safety', ['Smoke / CO detector', 'Fire extinguisher', 'Radon monitor']],
+  garage: ['🚪', 'Garage & Doors', ['Garage door opener', 'Automatic gate']],
+  other: ['📦', 'Other', []],
+};
+const APPL_GUESS = [
+  ['safety', /smoke|co alarm|carbon monoxide|detector|extinguisher|radon/i], ['garage', /garage|gate opener|automatic gate/i],
+  ['structure', /roof|siding|window|gutter|deck|foundation|chimney|exterior door|soffit|fascia/i],
+  ['laundry', /washer|dryer|laundry/i], ['kitchen', /refrigerator|fridge|freezer|dishwasher|range|oven|stove|cooktop|microwave|disposal|hood/i],
+  ['water', /water heater|softener|sump|well pump|water filter|osmosis|plumbing|boiler.*water/i], ['hvac', /furnace|air conditioner|\bac\b|a\/c|heat pump|thermostat|boiler|fireplace|stove|humidifier|dehumidifier|purifier|ventilation|hvac|mini.?split/i],
+  ['electrical', /panel|breaker|generator|ev charger|charger|surge|solar|battery|router|network|wifi|switch/i], ['outdoor', /mower|pool|irrigation|sprinkler|fence|shed|grill|trimmer|snow/i],
+];
+const guessCategory = name => { const hit = APPL_GUESS.find(g => g[1].test(String(name || ''))); return hit ? hit[0] : ''; };
+const catOf = x => (APPL_CATS[x.category] ? x.category : guessCategory(x.name) || 'other');
 const APPL_QUICK = ['Refrigerator', 'Dishwasher', 'Range / oven', 'Microwave', 'Washer', 'Dryer', 'Furnace', 'Air conditioner', 'Water heater', 'Water softener', 'Garage door opener', 'Sump pump', 'Dehumidifier', 'Garbage disposal'];
 const BRANDS = ['Whirlpool', 'GE', 'Samsung', 'LG', 'Frigidaire', 'Kenmore', 'Bosch', 'Maytag', 'Carrier', 'Trane', 'Lennox', 'Rheem', 'A. O. Smith', 'Bradford White', 'Goodman', 'Navien', 'Rinnai', 'Kohler', 'Generac', 'Honeywell', 'Amana', 'KitchenAid', 'Electrolux', 'Haier', 'Hisense', 'Sharp', 'Panasonic', 'Miele', 'Viking', 'Sub-Zero', 'Delta', 'Moen', 'LiftMaster', 'Chamberlain', 'Ruud', 'York', 'Daikin', 'Mitsubishi', 'Fujitsu', 'Bryant', 'Whirlpool', 'Rheem', 'Weil-McLain', 'Burnham', 'Cuno', 'Culligan', 'Pentair', 'Zoeller', 'Wayne', 'Briggs & Stratton', 'Cummins'];
 
@@ -52,7 +74,10 @@ function renderAppliances() {
   const list = S.appliances.slice().sort((a, b) => String(a.name).localeCompare(String(b.name)));
   if (!list.length) return `<div class="empty"><div class="big">🔌</div><p>List your appliances and systems with model, serial number and warranty.<br>Snap the nameplate and the app can read the model and serial for you.</p><button class="btn" id="fabAppl2">Add your first appliance</button></div><button class="fab" id="fabAppl">+</button>`;
   const soon = list.filter(x => { const w = warrantyInfo(x); return w && w.n >= 0 && w.n <= 90; }).length;
-  return `<div class="actions" style="margin:0 0 8px"><button class="btn sec" data-go="warranties">🛡️ Warranties${soon ? ' · ' + soon + ' ending soon' : ''}</button><button class="btn sec" data-go="labels">🏷️ Labels</button>${LOCAL ? '<button class="btn sec" id="scanLabel">⌖ Scan label</button>' : ''}</div>` + list.map(applRow).join('') + '<button class="fab" id="fabAppl">+</button>';
+  const used = Object.keys(APPL_CATS).filter(k => list.some(x => catOf(x) === k)), sel = used.includes(view.cat) ? view.cat : '';
+  const chips = used.length > 1 ? `<div class="chips" style="margin:0 0 8px"><span class="chip ${sel ? '' : 'on'}" data-cat="">All · ${list.length}</span>${used.map(k => `<span class="chip ${sel === k ? 'on' : ''}" data-cat="${k}">${APPL_CATS[k][0]} ${APPL_CATS[k][1]} · ${list.filter(x => catOf(x) === k).length}</span>`).join('')}</div>` : '';
+  const body = (sel ? [sel] : used).map(k => (sel || used.length < 2 ? '' : `<h2>${APPL_CATS[k][0]} ${APPL_CATS[k][1]}</h2>`) + list.filter(x => catOf(x) === k).map(applRow).join('')).join('');
+  return chips + `<div class="actions" style="margin:0 0 8px"><button class="btn sec" data-go="warranties">🛡️ Warranties${soon ? ' · ' + soon + ' ending soon' : ''}</button><button class="btn sec" data-go="labels">🏷️ Labels</button>${LOCAL ? '<button class="btn sec" id="scanLabel">⌖ Scan label</button>' : ''}</div>` + body + '<button class="fab" id="fabAppl">+</button>';
 }
 function renderWarranties() {
   const withW = S.appliances.filter(x => x.warrantyEnd), none = S.appliances.filter(x => !x.warrantyEnd);
@@ -74,7 +99,8 @@ function applianceForm(x, preset) {
   x = Object.assign({}, preset, x || {});
   const areaOpts = '<option value="">Not linked</option>' + S.areas.map(a => `<option value="${a.id}"${(x.areaId || '') === a.id ? ' selected' : ''}>${esc(a.icon + ' ' + a.name)}</option>`).join('');
   sheet(`<h3>${x.id ? 'Edit appliance' : 'Add appliance'}</h3>
-    <label>Name</label><input name="name" value="${esc(x.name)}" placeholder="e.g. Kitchen refrigerator"><div class="chips" id="aq">${APPL_QUICK.map(q => `<span class="chip">${esc(q)}</span>`).join('')}</div>
+    <label>Type</label><select name="category"><option value="">Choose a type…</option>${Object.entries(APPL_CATS).map(([k, v]) => `<option value="${k}" ${(x.category || '') === k ? 'selected' : ''}>${v[0]} ${v[1]}</option>`).join('')}</select>
+    <label>Name</label><input name="name" value="${esc(x.name)}" placeholder="e.g. Kitchen refrigerator"><div class="chips" id="aq"></div>
     ${x.id ? '' : '<label>Nameplate photo (optional)</label><input type="file" name="file" accept="image/*" multiple>' + (OCR() ? '<button type="button" class="btn sec sm" id="scanNp" style="margin-top:6px">✨ Read model & serial from the photo</button><div class="small" id="scanNote"></div>' : '')}
     <label>Brand</label><input name="brand" value="${esc(x.brand)}">
     <label>Model number</label><input name="model" value="${esc(x.model)}" autocapitalize="characters">
@@ -89,7 +115,9 @@ function applianceForm(x, preset) {
     <div class="actions">${x.id ? '<button class="btn bad" id="del">Delete</button>' : ''}<button class="btn sec" id="cancel">Cancel</button><button class="btn" id="ok">Save</button></div>`,
   el => {
     const f = n => el.querySelector('[name=' + n + ']');
-    el.querySelector('#aq').onclick = e => { if (e.target.classList.contains('chip')) f('name').value = e.target.textContent; };
+    const drawQuick = () => { const c = f('category').value, list = c ? APPL_CATS[c][2] : APPL_QUICK; el.querySelector('#aq').innerHTML = list.map(q => `<span class="chip">${esc(q)}</span>`).join(''); };
+    drawQuick(); f('category').onchange = drawQuick;
+    el.querySelector('#aq').onclick = e => { if (e.target.classList.contains('chip')) { f('name').value = e.target.textContent; if (!f('category').value) { const g = guessCategory(e.target.textContent); if (g) { f('category').value = g; drawQuick(); } } } };
     el.querySelector('#wq').onclick = e => {
       const y = e.target.dataset.y; if (!y) return;
       f('warrantyEnd').value = addMonths(f('purchaseDate').value || today(), 12 * +y);
@@ -110,7 +138,7 @@ function applianceForm(x, preset) {
     if (x.id) el.querySelector('#del').onclick = async () => { if (!confirm('Delete this appliance and its photos?')) return; await api('DELETE', '/api/appliances/' + x.id); el.close(); await load(); render(); toast('Deleted'); };
     el.querySelector('#ok').onclick = async () => {
       const name = val(el, 'name'); if (!name) return toast('Name the appliance');
-      const body = { name, brand: val(el, 'brand'), model: val(el, 'model'), serial: val(el, 'serial'), purchaseDate: val(el, 'purchaseDate'), warrantyEnd: val(el, 'warrantyEnd'), price: val(el, 'price') ? num(val(el, 'price')) : '', store: val(el, 'store'), areaId: val(el, 'area'), notes: val(el, 'notes') };
+      const body = { name, category: val(el, 'category') || guessCategory(name), brand: val(el, 'brand'), model: val(el, 'model'), serial: val(el, 'serial'), purchaseDate: val(el, 'purchaseDate'), warrantyEnd: val(el, 'warrantyEnd'), price: val(el, 'price') ? num(val(el, 'price')) : '', store: val(el, 'store'), areaId: val(el, 'area'), notes: val(el, 'notes') };
       const rec = x.id ? await api('PUT', '/api/appliances/' + x.id, body) : await api('POST', '/api/appliances', body);
       const fi = f('file');
       if (fi) { el.querySelector('#ok').disabled = true; for (const file of fi.files) await uploadDoc(file, { applianceId: rec.id, areaId: '', category: 'Photo', title: 'Nameplate' + (fi.files.length > 1 ? ' ' + file.name : '') }); }
@@ -154,6 +182,14 @@ const APPL_TASKS = [
   [/dehumidifier/i, '💨', [['Empty and clean dehumidifier', '3'], ['Clean dehumidifier filter', '3']]],
   [/disposal/i, '♻️', [['Clean garbage disposal', '3']]],
   [/smoke|co alarm|detector/i, '🚨', [['Test smoke and CO alarms', '6'], ['Replace alarm batteries', '12']]],
+  [/roof/i, '🏠', [['Inspect roof and flashing', '6'], ['Clear roof debris and moss', '12']]],
+  [/gutter/i, '🏠', [['Clean gutters and downspouts', '6']]],
+  [/window/i, '🪟', [['Clean window tracks and check seals', '12']]],
+  [/siding/i, '🏠', [['Inspect and wash siding', '12']]],
+  [/\bdeck\b/i, '🪵', [['Inspect deck boards and fasteners', '12'], ['Clean and reseal deck', '24']]],
+  [/chimney/i, '🏠', [['Chimney inspection and sweep', '12']]],
+  [/water filter|osmosis/i, '🚰', [['Replace water filter cartridge', '6']]],
+  [/extinguisher/i, '🧯', [['Check extinguisher gauge', '1'], ['Replace or service extinguisher', '60']]],
   [/generator/i, '🔌', [['Run generator under load', '3'], ['Change generator oil', '12']]],
 ];
 const applTaskList = x => { const n = [x.name, x.model].join(' '); const m = APPL_TASKS.find(r => r[0].test(n)); return m ? { icon: m[1], list: m[2] } : null; };

@@ -45,7 +45,7 @@ function renderEquipment() {
   const docs = applPhotos(x), imgs = docs.filter(d => (d.mime || '').startsWith('image/')), files = docs.filter(d => !(d.mime || '').startsWith('image/'));
   const tl = equipTimeline(x), spent = S.records.filter(r => r.applianceId === x.id).reduce((s, r) => s + recCost(r), 0);
   const retired = x.state === 'retired';
-  let h = `<div class="hero"><div class="bigic">🔌</div><div class="grow"><div class="big2" style="overflow-wrap:anywhere">${esc(x.name)}</div><div class="small">${esc([x.brand, x.model].filter(Boolean).join(' · ') || 'No model yet')}</div></div>${retired ? '<span class="pill">Retired</span>' : w ? '<span class="pill ' + w.cls + '">' + esc(w.txt) + '</span>' : ''}</div>
+  let h = `<div class="hero"><div class="bigic">🔌</div><div class="grow"><div class="big2" style="overflow-wrap:anywhere">${esc(x.name)}</div><div class="small">${APPL_CATS[catOf(x)][0]} ${esc(APPL_CATS[catOf(x)][1])}${[x.brand, x.model].filter(Boolean).length ? ' · ' + esc([x.brand, x.model].filter(Boolean).join(' ')) : ''}</div></div>${retired ? '<span class="pill">Retired</span>' : w ? '<span class="pill ' + w.cls + '">' + esc(w.txt) + '</span>' : ''}</div>
     <div class="actions" style="margin:0 0 10px"><button class="btn sec" id="eqEdit">Edit</button><button class="btn sec" id="eqLabel">🏷️ Label</button><button class="btn sec" id="eqLog">🔧 Log work</button></div>`;
   const rows = [['Serial', x.serial], ['Purchased', x.purchaseDate && fmt(x.purchaseDate)], ['Price', num(x.price) && money(num(x.price))], ['Store', x.store], ['Warranty', x.warrantyEnd && (w ? w.txt : fmt(x.warrantyEnd))], ['System / area', a && a.name], ['Spent on upkeep', spent && money(spent)], ['Notes', x.notes]].filter(r => r[1]);
   if (rows.length) h += `<div class="card" style="margin-bottom:8px"><dl class="kv">${rows.map(r => `<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl></div>`;
@@ -99,6 +99,7 @@ function renderLabels() {
 // ----- Events -----
 document.addEventListener('click', async e => {
   const q = s => e.target.closest(s); let el;
+  if ((el = q('[data-cat]')) && view.name === 'appliances') { view.cat = el.dataset.cat; return render(); }
   if (q('#scanLabel')) { const r = await scanBarcodeCode(); if (r.err) return toast('Scan cancelled'); if (!openFromCode(r.value)) toast('That is not a HomeLogger label'); return; }
   if (view.name === 'labels') {
     if ((el = q('[data-lbl]'))) { const sel = [...document.querySelectorAll('[data-lbl]:checked')].map(i => i.dataset.lbl); view.sel = sel; return render(); }

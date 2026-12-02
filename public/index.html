@@ -230,7 +230,7 @@ const LKEYS = {
   documents: ['locationIds', 'areaId', 'recordId', 'projectId', 'factId', 'applianceId', 'belongingId', 'category', 'title', 'notes', 'expires', 'fileId', 'fileName', 'mime', 'size'],
   facts: ['locationIds', 'category', 'title', 'value', 'notes'],
   projects: ['locationIds', 'areaId', 'title', 'status', 'notes', 'startDate', 'endDate', 'budget', 'checklist'],
-  appliances: ['locationIds', 'areaId', 'name', 'brand', 'model', 'serial', 'purchaseDate', 'warrantyEnd', 'price', 'store', 'notes', 'state', 'retiredDate'],
+  appliances: ['locationIds', 'areaId', 'name', 'brand', 'model', 'serial', 'purchaseDate', 'warrantyEnd', 'price', 'store', 'notes', 'state', 'retiredDate', 'category'],
   belongings: ['locationIds', 'room', 'name', 'qty', 'value', 'purchaseDate', 'serial', 'notes'],
   checks: ['key', 'done'],
 };
@@ -285,6 +285,7 @@ async function localApi(method, url, body, raw) {
     parentId: v => (typeof v === 'string' && HEXID.test(v) ? v : ''),
     applianceId: v => (typeof v === 'string' && HEXID.test(v) ? v : ''),
     state: v => (v === 'retired' ? 'retired' : 'active'),
+    category: v => (HLCore.APPLIANCE_CATEGORIES.includes(v) ? v : ''),
     kind: v => (HLCore.LOCATION_KINDS.includes(v) ? v : 'room'),
     details: v => { const o = {}; if (v && typeof v === 'object' && !Array.isArray(v)) for (const [k, x] of Object.entries(v).slice(0, 60)) if (typeof x === 'string' || typeof x === 'number') o[String(k).slice(0, 60)] = String(x).slice(0, 500); return o; },
   };

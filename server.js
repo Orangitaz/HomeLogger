@@ -133,7 +133,7 @@ const COLLECTIONS = {
   // Upgrade projects with status, checklist and budget (before/after photos are documents with projectId)
   projects: ['locationIds', 'areaId', 'title', 'status', 'notes', 'startDate', 'endDate', 'budget', 'checklist'],
   // Appliance & system register (nameplate photos and manuals are documents with applianceId)
-  appliances: ['locationIds', 'areaId', 'name', 'brand', 'model', 'serial', 'purchaseDate', 'warrantyEnd', 'price', 'store', 'notes', 'state', 'retiredDate'],
+  appliances: ['locationIds', 'areaId', 'name', 'brand', 'model', 'serial', 'purchaseDate', 'warrantyEnd', 'price', 'store', 'notes', 'state', 'retiredDate', 'category'],
   // Belongings inventory for insurance (photos are documents with belongingId)
   belongings: ['locationIds', 'room', 'name', 'qty', 'value', 'purchaseDate', 'serial', 'notes'],
   // Seasonal checklist ticks: key = "<year>-<season>:<job>"
@@ -154,6 +154,7 @@ const CLEAN = {
   parentId: v => (typeof v === 'string' && HEX.test(v) ? v : ''),
   applianceId: v => (typeof v === 'string' && HEX.test(v) ? v : ''),
   state: v => (v === 'retired' ? 'retired' : 'active'),
+  category: v => (core.APPLIANCE_CATEGORIES.includes(v) ? v : ''),
   kind: v => (LOCATION_KINDS.includes(v) ? v : 'room'),
   details: v => { const o = {}; if (v && typeof v === 'object' && !Array.isArray(v)) for (const [k, x] of Object.entries(v).slice(0, 60)) if (typeof x === 'string' || typeof x === 'number') o[String(k).slice(0, 60)] = String(x).slice(0, 500); return o; },
 };
