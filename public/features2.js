@@ -126,6 +126,7 @@ function applianceView(x) {
   sheet(`<h3>🔌 ${esc(x.name)}</h3>
     <dl class="kv">${x.brand ? '<dt>Brand</dt><dd>' + esc(x.brand) + '</dd>' : ''}${x.model ? '<dt>Model</dt><dd>' + esc(x.model) + '</dd>' : ''}${x.serial ? '<dt>Serial</dt><dd>' + esc(x.serial) + '</dd>' : ''}${x.purchaseDate ? '<dt>Purchased</dt><dd>' + fmt(x.purchaseDate) + '</dd>' : ''}${w ? '<dt>Warranty</dt><dd>' + (w.n < 0 ? 'Expired ' : 'Until ') + fmt(x.warrantyEnd) + '</dd>' : ''}${num(x.price) ? '<dt>Price</dt><dd>' + money(num(x.price)) + '</dd>' : ''}${x.store ? '<dt>Bought from</dt><dd>' + esc(x.store) + '</dd>' : ''}${a ? '<dt>Area</dt><dd>' + esc(a.name) + '</dd>' : ''}${x.notes ? '<dt>Notes</dt><dd>' + esc(x.notes) + '</dd>' : ''}</dl>
     ${ph.length ? '<h2>Photos & files</h2><div class="phs">' + ph.map(d => img(d) ? `<img data-doc="${d.id}" src="${fileUrl(d.fileId)}">` : `<div class="thumb" data-doc="${d.id}">📄</div>`).join('') + '</div>' : ''}
+    ${locLine('appliances', x)}
     <div class="actions">${applTaskList(x) ? '<button class="btn sec" id="appTasks">🛠️ Maintenance tasks</button>' : ''}<button class="btn sec" id="addPh">📎 Add photo / manual</button><button class="btn" id="edit">Edit</button></div>`,
   el => {
     const at = el.querySelector('#appTasks'); if (at) at.onclick = () => { el.close(); applianceTasksSheet(x); };
@@ -299,6 +300,7 @@ function belongingView(b) {
   sheet(`<h3>📦 ${esc(b.name)}</h3>
     <dl class="kv"><dt>Room</dt><dd>${esc(b.room || 'Other')}</dd>${belQty(b) > 1 ? '<dt>Quantity</dt><dd>' + belQty(b) + '</dd>' : ''}${num(b.value) ? '<dt>Value</dt><dd>' + money(num(b.value)) + (belQty(b) > 1 ? ' each · ' + money(belTotal(b)) + ' total' : '') + '</dd>' : ''}${b.purchaseDate ? '<dt>Bought</dt><dd>' + fmt(b.purchaseDate) + '</dd>' : ''}${b.serial ? '<dt>Model / serial</dt><dd>' + esc(b.serial) + '</dd>' : ''}${b.notes ? '<dt>Notes</dt><dd>' + esc(b.notes) + '</dd>' : ''}</dl>
     ${ph.length ? '<h2>Photos</h2><div class="phs">' + ph.map(d => (d.mime || '').startsWith('image/') ? `<img data-doc="${d.id}" src="${fileUrl(d.fileId)}">` : `<div class="thumb" data-doc="${d.id}">📄</div>`).join('') + '</div>' : ''}
+    ${locLine('belongings', b)}
     <div class="actions"><button class="btn sec" id="addPh">📷 Add photo / receipt</button><button class="btn" id="edit">Edit</button></div>`,
   el => {
     el.querySelector('#edit').onclick = () => { el.close(); belongingForm(b); };

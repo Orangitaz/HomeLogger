@@ -12,7 +12,7 @@ All endpoints are under `/api`, JSON in and out. If `HOMELOGGER_PASSWORD` is set
 - `GET /api/all` → every collection.
 
 ## Collections
-`areas, tasks, records, documents, facts, projects, appliances, belongings, checks`
+`locations, areas, tasks, records, documents, facts, projects, appliances, belongings, checks`
 - `POST /api/<col>` create (unknown fields dropped), `PUT /api/<col>/<id>` update, `DELETE /api/<col>/<id>`.
 - Deleting an area removes its tasks, records, projects and documents; appliances are kept and unlinked. Deleting a record, appliance, belonging or fact removes its documents; deleting a project unlinks its work entries.
 - `POST /api/tasks/<id>/done` body `{ date?, cost?, notes?, log? }` → `{ task, record }`; rolls `nextDue` forward and writes a history record unless `log:false`.
@@ -30,3 +30,8 @@ All endpoints are under `/api`, JSON in and out. If `HOMELOGGER_PASSWORD` is set
 
 ## Sync (Android app)
 - `POST /api/sync` `{ since, items:{col:[...]}, deleted:[{col,id,at}] }` → `{ items, deleted, needFiles, now }`. Last writer wins by `updatedAt`; deletions are tombstones.
+
+## Places (schema 2)
+- `locations`: `{ name, kind: building|floor|room|outdoor|other, parentId, icon, notes, details, order }`. A place cannot be moved inside itself (400). Deleting a place re-parents its children and re-links everything that pointed at it to its parent.
+- `tasks, records, documents, facts, projects, appliances, belongings` accept `locationIds: [placeId…]` (unknown ids are dropped). Completing a task copies its `locationIds` to the history record.
+- `PUT /api/settings` also accepts `dashboard: { order: [widgetId…], hidden: [widgetId…] }`.

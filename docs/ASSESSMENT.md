@@ -249,3 +249,6 @@ If you can, download a backup from your TrueNAS install (Settings, Download back
 - **Clean-slate data structure allowed.** The owner has only test data, so the guided "sort your areas" migration is dropped. Old data is still archived (full backup) and the migration runner exists, but the new structure need not map old areas one-to-one.
 - Defaults confirmed: Home Assistant is server-side only; one shared password plus login page, sessions and audit log; reminders by webhook/HA/ntfy first, native Android notifications in Phase 7; vanilla JS with no build step; each phase ships as 1.x, 2.0.0 at the end.
 - Phase 1B (1.7.0) delivered: full backups with files, verified restore, schema versioning and migration runner, security hardening, health endpoint, repo test suite and CI gate.
+
+- **Versioning change:** the owner asked for the redesign to ship as 2.0. Phase 3 (places + dashboard) is therefore **2.0.0**, and later phases ship as 2.1, 2.2 … instead of 1.x. Phase 2 stays 1.8.0.
+- Phase 3 kept existing "areas" (systems) and added a separate places tree rather than wiping data, because an additive schema change is reversible and loses nothing.

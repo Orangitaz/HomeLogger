@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.0.0
+The big one: HomeLogger now understands the layout of your home, and the Dashboard is yours to arrange.
+- **My Home, room by room.** Add buildings, floors, rooms and outdoor areas (or tap "Set up my home" for a quick start, and add many rooms at once). Each place has a profile: size, ceiling height, flooring, wall and trim paint, windows, notes.
+- **Link anything to a place, or several.** Equipment, inventory, maintenance tasks, history, documents, projects and home info each have a 📍 Place row; a place lists everything in it and in the rooms inside it. Completing a task keeps its places on the history entry.
+- **Moving never loses history.** Deleting a place moves its rooms up a level and everything linked to it to the parent. "Move everything here to another place…" re-links in one step. Nothing is deleted.
+- **Systems & areas** (HVAC, roof, plumbing…) stay as they were, now shown in My Home and on the Dashboard.
+- **Dashboard widgets**, all from your real data: Needs attention, Coming up, This season, Places, Projects in progress, Recent activity, Spending (last 6 months), At a glance, Systems & areas. ⚙️ Customize chooses which show and in what order. A widget with no data stays hidden. The + button adds a place, system, equipment, inventory item, project or document.
+- **Safe upgrade.** On first start the data upgrades to schema 2 (adds places; changes nothing else). The server writes a verified backup first (`pre-migration-v1-to-v2…tar.gz` in the backups folder); the phone app keeps the old copy on the device. If anything looked wrong the upgrade would stop and leave your data untouched. Data from a newer version is never touched.
+- Sync and backups include places and links. Android app: same features, same upgrade.
+- Fixed: places and links are repaired automatically if two devices make conflicting changes.
+
 ## 1.8.0
 New app shell (the first step of the 2.0 redesign). Your data and features are unchanged.
 - **Desktop and tablet layout:** a sidebar (Dashboard, My Home, Equipment, Projects, Inventory, Documents, Reports, Settings) with breadcrumbs and a search box at the top; press `/` to search from anywhere. Phones keep the bottom bar, plus a Menu with every section.

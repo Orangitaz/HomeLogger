@@ -23,3 +23,7 @@ One stylesheet in `public/index.html`, no build step. Everything is driven by CS
 
 ## Components (existing class names)
 `.card .row .pill(.ok/.warn/.bad) .chip .btn(.sec/.bad/.sm) .banner .kv .empty .sheet .fab .tabs .grid`.
+
+## Places and the Dashboard (2.0)
+- Places (`locations`) form a tree: building › floor › room, plus outdoor. Helpers in `public/locations.js` (`locWithin`, `itemsAt`, `locStats`) are loop-safe. Anything in `LOC_TYPES` can carry `locationIds`.
+- Dashboard widgets live in `public/dashboard.js` (`DASH_WIDGETS`). A widget returns `''` when it has no data. Rule: **no placeholder numbers** — every figure comes from the user's records.

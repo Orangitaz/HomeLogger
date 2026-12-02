@@ -165,8 +165,11 @@ label.pick input{width:auto;padding:0;border:0;background:none;margin-top:3px;fl
   <button data-v="more"><span>☰</span>More</button>
 </nav>
 
+<script src="core/schema.js"></script>
 <script src="features.js"></script>
 <script src="features2.js"></script>
+<script src="locations.js"></script>
+<script src="dashboard.js"></script>
 <script>
 'use strict';
 const LOCAL = !!window.AndroidBridge; // true inside the Android app: data lives on the phone
@@ -174,7 +177,7 @@ let APP_VERSION = 'dev';
 const GH_REPO = 'Orangitaz/HomeLogger';
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let S = { areas: [], tasks: [], records: [], documents: [], facts: [], projects: [], appliances: [], belongings: [], checks: [], settings: {} };
+let S = { locations: [], areas: [], tasks: [], records: [], documents: [], facts: [], projects: [], appliances: [], belongings: [], checks: [], settings: {} };
 let view = { name: 'home' };
 const stack = [];
 
@@ -211,52 +214,101 @@ const idb = (() => {
 const lsave = async quiet => { await idb.put('kv', 'db', LDB); if (!quiet) { if (syncing) dirtyDuringSync = true; scheduleSync(); } };
 const rid = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), b => b.toString(16).padStart(2, '0')).join('');
 const LKEYS = {
+  locations: ['parentId', 'kind', 'name', 'icon', 'notes', 'details', 'order'],
   areas: ['name', 'icon', 'color', 'notes', 'coverId', 'details', 'order'],
-  tasks: ['areaId', 'title', 'intervalMonths', 'nextDue', 'lastDone', 'notes'],
-  records: ['areaId', 'projectId', 'type', 'date', 'title', 'vendor', 'notes', 'parts', 'cost'],
-  documents: ['areaId', 'recordId', 'projectId', 'factId', 'applianceId', 'belongingId', 'category', 'title', 'notes', 'expires', 'fileId', 'fileName', 'mime', 'size'],
-  facts: ['category', 'title', 'value', 'notes'],
-  projects: ['areaId', 'title', 'status', 'notes', 'startDate', 'endDate', 'budget', 'checklist'],
-  appliances: ['areaId', 'name', 'brand', 'model', 'serial', 'purchaseDate', 'warrantyEnd', 'price', 'store', 'notes'],
-  belongings: ['room', 'name', 'qty', 'value', 'purchaseDate', 'serial', 'notes'],
+  tasks: ['locationIds', 'areaId', 'title', 'intervalMonths', 'nextDue', 'lastDone', 'notes'],
+  records: ['locationIds', 'areaId', 'projectId', 'type', 'date', 'title', 'vendor', 'notes', 'parts', 'cost'],
+  documents: ['locationIds', 'areaId', 'recordId', 'projectId', 'factId', 'applianceId', 'belongingId', 'category', 'title', 'notes', 'expires', 'fileId', 'fileName', 'mime', 'size'],
+  facts: ['locationIds', 'category', 'title', 'value', 'notes'],
+  projects: ['locationIds', 'areaId', 'title', 'status', 'notes', 'startDate', 'endDate', 'budget', 'checklist'],
+  appliances: ['locationIds', 'areaId', 'name', 'brand', 'model', 'serial', 'purchaseDate', 'warrantyEnd', 'price', 'store', 'notes'],
+  belongings: ['locationIds', 'room', 'name', 'qty', 'value', 'purchaseDate', 'serial', 'notes'],
   checks: ['key', 'done'],
 };
-const EMPTY_DB = () => ({ areas: [], tasks: [], records: [], documents: [], facts: [], projects: [], appliances: [], belongings: [], checks: [], deleted: [], settings: { webhook: '' } });
-const COLS = ['areas', 'tasks', 'records', 'documents', 'facts', 'projects', 'appliances', 'belongings', 'checks'];
+const EMPTY_DB = () => ({ schemaVersion: HLCore.SCHEMA_VERSION, locations: [], areas: [], tasks: [], records: [], documents: [], facts: [], projects: [], appliances: [], belongings: [], checks: [], deleted: [], settings: { webhook: '' } });
+const COLS = ['locations', 'areas', 'tasks', 'records', 'documents', 'facts', 'projects', 'appliances', 'belongings', 'checks'];
 function addMonths(dateStr, m) {
   const d = new Date(dateStr + 'T12:00:00'); const day = d.getDate();
   d.setMonth(d.getMonth() + m); if (d.getDate() !== day) d.setDate(0);
   return d.toISOString().slice(0, 10);
 }
+// Keep the place tree and links tidy after a sync (no links to deleted places, no loops).
+function tidyLocal() {
+  let ch = false; const ids = new Set(LDB.locations.map(l => l.id));
+  for (const l of LDB.locations) {
+    if (l.parentId && !ids.has(l.parentId)) { l.parentId = ''; ch = true; }
+    const seen = new Set([l.id]); let p = l.parentId;
+    while (p) { if (seen.has(p)) { l.parentId = ''; ch = true; break; } seen.add(p); const n = LDB.locations.find(x => x.id === p); p = n ? n.parentId : ''; }
+  }
+  for (const c of HLCore.LOCATION_LINKED) for (const x of LDB[c]) {
+    if (!Array.isArray(x.locationIds)) { x.locationIds = []; continue; }
+    const ok = x.locationIds.filter(i => ids.has(i)); if (ok.length !== x.locationIds.length) { x.locationIds = ok; ch = true; }
+  }
+  return ch;
+}
+function upgradeLocal(d) {
+  const from = Number.isInteger(d.schemaVersion) ? d.schemaVersion : 1;
+  if (from > HLCore.SCHEMA_VERSION) throw new Error('This data is from a newer HomeLogger. Update the app first.');
+  if (from === HLCore.SCHEMA_VERSION) return d;
+  const r = HLCore.migrate(d, from, HLCore.SCHEMA_VERSION), problems = HLCore.checkInvariants(d, r.db);
+  if (problems.length) throw new Error('Upgrade stopped, nothing was changed (' + problems.join('; ') + ')');
+  return r.db;
+}
 async function localInit() {
   LDB = (await idb.get('kv', 'db')) || EMPTY_DB();
   if (!Array.isArray(LDB.deleted)) LDB.deleted = [];
   for (const c of COLS) if (!Array.isArray(LDB[c])) LDB[c] = [];
+  const from = Number.isInteger(LDB.schemaVersion) ? LDB.schemaVersion : 1;
+  if (from < HLCore.SCHEMA_VERSION) { // keep the old copy on the phone, then upgrade (adds only; checked before it is saved)
+    try { await idb.put('kv', 'db-before-v' + from, LDB); } catch (e) {}
+    LDB = upgradeLocal(LDB); await lsave();
+  } else if (from > HLCore.SCHEMA_VERSION) throw new Error('This data is from a newer HomeLogger. Update the app first.');
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
   try { APP_VERSION = (await (await fetch('version.json')).json()).version || APP_VERSION; } catch (e) {}
 }
 async function localApi(method, url, body, raw) {
   const [a, b, c] = url.split('?')[0].split('/').filter(Boolean).slice(1);
   const now = () => new Date().toISOString();
-  const pick = (o, keys) => { const r = {}; keys.forEach(k => { if (o && o[k] !== undefined) r[k] = o[k]; }); return r; };
+  const HEXID = /^[a-f0-9]{1,64}$/;
+  const CLEAN = {
+    locationIds: v => [...new Set((Array.isArray(v) ? v : []).filter(x => typeof x === 'string' && HEXID.test(x) && LDB.locations.some(l => l.id === x)))].slice(0, 40),
+    parentId: v => (typeof v === 'string' && HEXID.test(v) ? v : ''),
+    kind: v => (HLCore.LOCATION_KINDS.includes(v) ? v : 'room'),
+    details: v => { const o = {}; if (v && typeof v === 'object' && !Array.isArray(v)) for (const [k, x] of Object.entries(v).slice(0, 60)) if (typeof x === 'string' || typeof x === 'number') o[String(k).slice(0, 60)] = String(x).slice(0, 500); return o; },
+  };
+  const pick = (o, keys) => { const r = {}; keys.forEach(k => { if (o && o[k] !== undefined) r[k] = CLEAN[k] ? CLEAN[k](o[k]) : o[k]; }); return r; };
   if (a === 'all') return JSON.parse(JSON.stringify(LDB));
   if (a === 'version') return { version: APP_VERSION };
-  if (a === 'settings' && method === 'PUT') { LDB.settings = Object.assign({}, LDB.settings, pick(body, ['webhook'])); await lsave(); return LDB.settings; }
+  if (a === 'settings' && method === 'PUT') {
+    const o = {}; if (typeof body.webhook === 'string') o.webhook = body.webhook.slice(0, 500);
+    if (body.dashboard && typeof body.dashboard === 'object') { const list = v => (Array.isArray(v) ? v.filter(x => typeof x === 'string' && /^[a-z]{2,20}$/.test(x)).slice(0, 30) : []); o.dashboard = { order: list(body.dashboard.order), hidden: list(body.dashboard.hidden) }; }
+    LDB.settings = Object.assign({}, LDB.settings, o); await lsave(); return LDB.settings;
+  }
   if (a === 'files' && method === 'POST') { const fid = rid() + rid(); await idb.put('files', fid, raw); return { fileId: fid, size: raw.size }; }
   if (LKEYS[a]) {
     const list = LDB[a];
-    if (method === 'POST' && !b) { const created = now(); const item = Object.assign({ id: rid(), createdAt: created, updatedAt: created }, pick(body, LKEYS[a])); list.push(item); await lsave(); return item; }
+    if (method === 'POST' && !b) { const created = now(); const item = Object.assign({ id: rid(), createdAt: created, updatedAt: created }, pick(body, LKEYS[a]));
+      if (a === 'locations') { if (!String(item.name || '').trim()) throw new Error('A place needs a name'); if (item.parentId && !list.some(l => l.id === item.parentId)) throw new Error('Parent not found'); if (!item.kind) item.kind = 'room'; }
+      list.push(item); await lsave(); return item; }
     const item = list.find(x => x.id === b);
     if (!item) throw new Error('not found');
     if (a === 'tasks' && c === 'done' && method === 'POST') {
       const date = (body && body.date) || today();
       item.lastDone = date; item.nextDue = item.intervalMonths ? addMonths(date, parseInt(item.intervalMonths, 10)) : ''; item.updatedAt = now();
-      const rec = { id: rid(), createdAt: item.updatedAt, updatedAt: item.updatedAt, areaId: item.areaId, type: 'maintenance', date, title: item.title, vendor: (body && body.vendor) || '', notes: (body && body.notes) || '', parts: '' };
+      const rec = { id: rid(), createdAt: item.updatedAt, updatedAt: item.updatedAt, areaId: item.areaId, type: 'maintenance', date, title: item.title, locationIds: (item.locationIds || []).slice(), vendor: (body && body.vendor) || '', notes: (body && body.notes) || '', parts: '' };
       LDB.records.push(rec); await lsave(); return { task: item, record: rec };
     }
     if (method === 'PUT') {
       if (a === 'areas' && body.coverId && item.coverId && body.coverId !== item.coverId) await idb.del('files', item.coverId);
-      Object.assign(item, pick(body, LKEYS[a]), { updatedAt: now() }); await lsave(); return item;
+      const patch = pick(body, LKEYS[a]);
+      if (a === 'locations') {
+        if (patch.name !== undefined && !String(patch.name).trim()) throw new Error('A place needs a name');
+        if (patch.parentId) {
+          if (!list.some(l => l.id === patch.parentId)) throw new Error('Parent not found');
+          for (let p = patch.parentId, n = 0; p && n < 50; n++) { if (p === item.id) throw new Error('A place cannot be moved inside itself'); const q = list.find(l => l.id === p); p = q ? q.parentId : ''; }
+        }
+      }
+      Object.assign(item, patch, { updatedAt: now() }); await lsave(); return item;
     }
     if (method === 'DELETE') {
       list.splice(list.indexOf(item), 1);
@@ -268,7 +320,11 @@ async function localApi(method, url, body, raw) {
         g.forEach(x => { bury(c, x); if (c === 'documents') dropped.push(x); });
         return new Set(g.map(x => x.id));
       };
-      if (a === 'areas') {
+      if (a === 'locations') {
+        const up = item.parentId && LDB.locations.some(l => l.id === item.parentId) ? item.parentId : '';
+        for (const l of LDB.locations) if (l.parentId === item.id) { l.parentId = up; l.updatedAt = now(); }
+        for (const c of HLCore.LOCATION_LINKED) for (const x of LDB[c]) if ((x.locationIds || []).includes(item.id)) { x.locationIds = [...new Set(x.locationIds.map(i => (i === item.id ? up : i)).filter(Boolean))]; x.updatedAt = now(); }
+      } else if (a === 'areas') {
         drop('tasks', t => t.areaId === item.id);
         const recs = drop('records', r => r.areaId === item.id);
         const projs = drop('projects', p => p.areaId === item.id);
@@ -367,6 +423,7 @@ function applyPull(res, gone) {
   LDB.documents = LDB.documents.filter(d => { const ok = (!d.areaId || areaIds.has(d.areaId)) && (!d.recordId || recIds.has(d.recordId)) && (!d.projectId || proIds.has(d.projectId)) && (!d.factId || facIds.has(d.factId)) && (!d.applianceId || appIds.has(d.applianceId)) && (!d.belongingId || belIds.has(d.belongingId)); if (!ok) { dropFile('documents', d); changed = true; } return ok; });
   const cutoff = new Date(Date.now() - 365 * 864e5).toISOString();
   LDB.deleted = LDB.deleted.filter(t => t.at > cutoff);
+  if (tidyLocal()) changed = true;
   return changed;
 }
 
@@ -453,9 +510,11 @@ async function localRestore(file) {
   const db = parsed.db || parsed;
   if (!db || !Array.isArray(db.areas)) throw new Error('Not a HomeLogger backup');
   // Check everything first so a bad backup can't leave the phone half-restored.
-  const next = Object.assign(EMPTY_DB(), db);
+  let next = Object.assign(EMPTY_DB(), db);
+  next.schemaVersion = Number.isInteger(db.schemaVersion) ? db.schemaVersion : 1;
   for (const c of [...COLS, 'deleted']) next[c] = Array.isArray(next[c]) ? next[c].filter(x => x && typeof x === 'object') : [];
   if (!next.settings || typeof next.settings !== 'object') next.settings = { webhook: '' };
+  next = upgradeLocal(next);
   const blobs = [];
   for (const [fid, f] of Object.entries(parsed.files || {})) {
     const bin = atob(f.b64), u = new Uint8Array(bin.length);
@@ -562,6 +621,7 @@ function taskForm(areaId, t) {
     <label>Repeats</label><select name="interval">${INTERVALS.map(([v, l]) => '<option value="' + v + '"' + (String(t.intervalMonths || '') === v ? ' selected' : '') + '>' + l + '</option>').join('')}</select>
     <label>Next due</label><input type="date" name="due" value="${esc(t.nextDue || '')}">
     <label>Notes</label><textarea name="notes">${esc(t.notes)}</textarea>
+    ${t.id ? locLine('tasks', t) : ''}
     <div class="actions">${t.id ? '<button class="btn bad" id="del">Delete</button>' : ''}<button class="btn sec" id="cancel">Cancel</button><button class="btn" id="ok">Save</button></div>`,
   el => {
     el.querySelector('#cancel').onclick = el.close;
@@ -735,12 +795,8 @@ function areaGrid() {
   }
   return h;
 }
-function renderMyHome() {
-  return '<div class="quick"><button data-go="info"><span>🆘</span>Home info</button><button data-go="season"><span>🍂</span>This season</button><button id="addArea"><span>➕</span>Add area</button></div>' + areaGrid() + '<button class="fab" id="fabArea" aria-label="Add area">+</button>';
-}
-
 function renderArea() {
-  const a = areaOf(view.id); if (!a) { view = { name: 'home' }; return renderHome(); }
+  const a = areaOf(view.id); if (!a) { view = { name: 'home' }; return renderDashboard(); }
   const tab = view.tab || 'dash';
   const tasks = S.tasks.filter(t => t.areaId === a.id).sort((x, y) => (x.nextDue || '9') < (y.nextDue || '9') ? -1 : 1);
   const recs = S.records.filter(r => r.areaId === a.id).sort((x, y) => x.date < y.date ? 1 : -1);
@@ -810,10 +866,12 @@ function runSearch(q) {
   const out = $('#results'); if (!q) { out.innerHTML = '<div class="empty small">Type to search everything.</div>'; return; }
   const m = (...f) => f.some(x => String(x || '').toLowerCase().includes(q));
   const areas = S.areas.filter(a => m(a.name, ...Object.values(a.details || {})));
+  const places = (S.locations || []).filter(l => m(l.name, l.notes, ...Object.values(l.details || {})));
   const tasks = S.tasks.filter(t => m(t.title, t.notes));
   const recs = S.records.filter(r => m(r.title, r.vendor, r.parts, r.notes));
   const docs = S.documents.filter(d => m(d.title, d.category, d.notes, d.fileName, (areaOf(d.areaId) || {}).name));
   let h = '';
+  if (places.length) h += '<h2>Places</h2>' + places.map(l => locRow(l, 0)).join('');
   if (areas.length) h += '<h2>Areas</h2>' + areas.map(a => `<div class="row" data-area="${a.id}"><div class="thumb">${esc(a.icon)}</div><div class="grow t">${esc(a.name)}</div></div>`).join('');
   if (tasks.length) h += '<h2>Tasks</h2>' + tasks.map(t => taskRow(t, true)).join('');
   if (recs.length) h += '<h2>History</h2>' + recs.map(recRow).join('');
@@ -849,11 +907,12 @@ const SECTIONS = [
   { v: 'report', i: '📄', t: 'Reports' }, { v: 'settings', i: '⚙️', t: 'Settings' },
 ];
 const ROOTS = [...SECTIONS.map(x => x.v), 'search'];
-const SECTION_OF = { area: 'myhome', info: 'myhome', project: 'projects', warranties: 'appliances', season: 'home', search: 'home' };
-const TITLES = { home: 'Dashboard', myhome: 'My Home', docs: 'Documents', search: 'Search', settings: 'Settings', info: 'Home info', projects: 'Projects', report: 'Reports', appliances: 'Equipment', warranties: 'Warranties', belongings: 'Inventory', season: 'This season' };
+const SECTION_OF = { location: 'myhome', area: 'myhome', info: 'myhome', project: 'projects', warranties: 'appliances', season: 'home', search: 'home' };
+const TITLES = { location: 'Place', home: 'Dashboard', myhome: 'My Home', docs: 'Documents', search: 'Search', settings: 'Settings', info: 'Home info', projects: 'Projects', report: 'Reports', appliances: 'Equipment', warranties: 'Warranties', belongings: 'Inventory', season: 'This season' };
 const sectionOf = n => SECTION_OF[n] || n;
 function viewTitle(v) {
   if (v.name === 'area') return (areaOf(v.id) || {}).name || 'Area';
+  if (v.name === 'location') return (locOf(v.id) || {}).name || 'Place';
   if (v.name === 'project') return (S.projects.find(p => p.id === v.id) || {}).title || 'Project';
   return TITLES[v.name] || 'HomeLogger';
 }
@@ -862,6 +921,7 @@ function crumbList(v) {
   if (sec !== 'home') out.push({ t: 'Dashboard', v: 'home' });
   if (sec !== v.name) out.push({ t: TITLES[sec] || '', v: sec });
   else if (v.name === 'home') return [];
+  if (v.name === 'location') locPath(v.id).slice(0, -1).forEach(l => out.push({ t: l.name, loc: l.id }));
   out.push({ t: viewTitle(v) });
   return out;
 }
@@ -870,7 +930,7 @@ function renderShell() {
   $('#side').innerHTML = '<div class="side-h"><span>🏠</span><b>HomeLogger</b></div>' + SECTIONS.map(x => `<button data-v="${x.v}" title="${x.t}" aria-label="${x.t}"${x.v === sec ? ' aria-current="page"' : ''} class="${x.v === sec ? 'on' : ''}${x.v === 'settings' && UPDATE ? ' upd' : ''}"><span>${x.i}</span><em>${x.t}</em></button>`).join('');
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.v === (sec === 'home' && view.name === 'search' ? 'search' : ['home', 'docs'].includes(sec) ? sec : 'more' )));
   const cr = crumbList(view);
-  $('#crumbs').innerHTML = cr.map((c, i) => c.v ? `<a data-crumb="${c.v}" href="${hashOf({ name: c.v })}">${esc(c.t)}</a><span class="sep">›</span>` : `<span aria-current="page">${esc(c.t)}</span>`).join('');
+  $('#crumbs').innerHTML = cr.map((c, i) => c.loc ? `<a data-crumb-loc="${c.loc}" href="${hashOf({ name: 'location', id: c.loc })}">${esc(c.t)}</a><span class="sep">›</span>` : c.v ? `<a data-crumb="${c.v}" href="${hashOf({ name: c.v })}">${esc(c.t)}</a><span class="sep">›</span>` : `<span aria-current="page">${esc(c.t)}</span>`).join('');
 }
 function openMore() {
   const sec = sectionOf(view.name);
@@ -886,7 +946,7 @@ function parseHash() {
   if (!m) return { name: 'home' };
   const name = m[1];
   if (!(name in TITLES) && name !== 'area' && name !== 'project') return { name: 'home' };
-  if ((name === 'area' || name === 'project') && !m[2]) return { name: 'home' };
+  if ((name === 'area' || name === 'project' || name === 'location') && !m[2]) return { name: 'home' };
   return m[2] ? { name, id: m[2] } : { name };
 }
 let depth = 0, popping = false;
@@ -909,7 +969,7 @@ function render() {
   $('#title').textContent = viewTitle(view);
   const app = $('#app');
   const scroll = window.scrollY;
-  app.innerHTML = { home: renderHome, myhome: renderMyHome, area: renderArea, docs: renderDocs, search: renderSearch, settings: renderSettings, info: renderInfo, projects: renderProjects, project: renderProject, report: renderReport, appliances: renderAppliances, warranties: renderWarranties, belongings: renderBelongings, season: renderSeason }[view.name]();
+  app.innerHTML = { home: renderDashboard, myhome: renderMyHome, location: renderLocation, area: renderArea, docs: renderDocs, search: renderSearch, settings: renderSettings, info: renderInfo, projects: renderProjects, project: renderProject, report: renderReport, appliances: renderAppliances, warranties: renderWarranties, belongings: renderBelongings, season: renderSeason }[view.name]();
   if (view.name === 'search') { runSearch(view.q || ''); $('#q').oninput = e => { view.q = e.target.value; runSearch(view.q); }; $('#q').focus(); }
   if (view.name === 'settings') mountSettings();
   window.scrollTo(0, scroll);
@@ -985,12 +1045,13 @@ document.addEventListener('click', async e => {
 $('#back').onclick = () => { if (depth > 0) history.back(); else { view = { name: 'home' }; render(); } };
 $('#nav').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.v === 'more') return openMore(); navTo(b.dataset.v); };
 $('#side').onclick = e => { const b = e.target.closest('button'); if (b) navTo(b.dataset.v); };
-$('#crumbs').onclick = e => { const a = e.target.closest('a[data-crumb]'); if (!a) return; e.preventDefault(); navTo(a.dataset.crumb); };
+$('#crumbs').onclick = e => { const l = e.target.closest('a[data-crumb-loc]'); if (l) { e.preventDefault(); return go({ name: 'location', id: l.dataset.crumbLoc }); } const a = e.target.closest('a[data-crumb]'); if (!a) return; e.preventDefault(); navTo(a.dataset.crumb); };
 
 function recordView(r) {
   const docs = S.documents.filter(d => d.recordId === r.id);
   sheet(`<h3>${esc(r.title)}</h3><dl class="kv"><dt>Type</dt><dd>${REC_TYPES[r.type] || ''}</dd><dt>Date</dt><dd>${fmt(r.date)}</dd>${recCost(r) ? '<dt>Cost</dt><dd>' + money(recCost(r)) + '</dd>' : ''}${(S.projects.find(p => p.id === r.projectId)) ? '<dt>Project</dt><dd>' + esc(S.projects.find(p => p.id === r.projectId).title) + '</dd>' : ''}${r.vendor ? '<dt>Vendor</dt><dd>' + esc(r.vendor) + '</dd>' : ''}${r.parts ? '<dt>Parts</dt><dd>' + esc(r.parts) + '</dd>' : ''}${r.notes ? '<dt>Notes</dt><dd>' + esc(r.notes) + '</dd>' : ''}</dl>
     <h2>Attachments</h2>${docs.length ? docs.map(docRow).join('') : '<div class="small">None</div>'}
+    ${locLine('records', r)}
     <div class="actions"><button class="btn sec" id="attach">📎 Attach</button><button class="btn" id="edit">Edit</button></div>`,
   el => {
     el.querySelector('#edit').onclick = () => { el.close(); recordForm(r.areaId, r); };
@@ -1007,6 +1068,7 @@ function docView(d) {
     ${img ? '<img src="' + fileUrl(d.fileId) + '" style="width:100%;border-radius:12px;margin-bottom:10px">' : ''}
     ${pdf && !LOCAL ? '<iframe src="' + fileUrl(d.fileId) + '" style="width:100%;height:50vh;border:0;border-radius:12px;background:#fff;margin-bottom:10px"></iframe>' : ''}
     <dl class="kv"><dt>Category</dt><dd>${esc(d.category || '')}</dd>${a ? '<dt>Area</dt><dd>' + esc(a.name) + '</dd>' : ''}${r ? '<dt>Work entry</dt><dd>' + esc(r.title) + '</dd>' : ''}${(S.projects.find(x => x.id === d.projectId)) ? '<dt>Project</dt><dd>' + esc(S.projects.find(x => x.id === d.projectId).title) + '</dd>' : ''}${(S.facts.find(x => x.id === d.factId)) ? '<dt>Home info</dt><dd>' + esc(S.facts.find(x => x.id === d.factId).title) + '</dd>' : ''}${(S.appliances.find(x => x.id === d.applianceId)) ? '<dt>Appliance</dt><dd>' + esc(S.appliances.find(x => x.id === d.applianceId).name) + '</dd>' : ''}${(S.belongings.find(x => x.id === d.belongingId)) ? '<dt>Belonging</dt><dd>' + esc(S.belongings.find(x => x.id === d.belongingId).name) + '</dd>' : ''}${d.expires ? '<dt>Expires</dt><dd>' + fmt(d.expires) + '</dd>' : ''}<dt>File</dt><dd>${esc(d.fileName || '')}</dd>${d.notes ? '<dt>Notes</dt><dd>' + esc(d.notes) + '</dd>' : ''}</dl>
+    ${locLine('documents', d)}
     <div class="actions"><a class="btn sec" href="${fileUrl(d.fileId, true)}" download>Download</a><a class="btn sec" href="${fileUrl(d.fileId)}" target="_blank" rel="noopener">Open</a><button class="btn" id="edit">Edit</button></div>`,
   el => { el.querySelector('#edit').onclick = () => { el.close(); docForm(d.areaId, d); }; });
 }
@@ -1017,6 +1079,7 @@ function searchAll(q, limit) {
   q = q.toLowerCase().trim(); if (!q) return [];
   const m = (...f) => f.some(x => String(x || '').toLowerCase().includes(q));
   const out = [], add = (kind, icon, attr, id, title, sub) => out.push({ kind, icon, attr, id, title, sub });
+  for (const l of S.locations || []) if (m(l.name, l.notes, ...Object.values(l.details || {}))) add('Place', locIcon(l), 'data-loc', l.id, l.name, locPath(l.id).slice(0, -1).map(x => x.name).join(' › '));
   for (const a of S.areas) if (m(a.name, ...Object.values(a.details || {}))) add('Area', a.icon || '🏠', 'data-area', a.id, a.name, '');
   for (const x of S.appliances) if (m(x.name, x.brand, x.model, x.serial, x.store, x.notes)) add('Equipment', '🔌', 'data-appl', x.id, x.name, [x.brand, x.model].filter(Boolean).join(' '));
   for (const t of S.tasks) if (m(t.title, t.notes)) add('Task', '⏰', 'data-task', t.id, t.title, (areaOf(t.areaId) || {}).name || '');
@@ -1039,7 +1102,7 @@ function searchAll(q, limit) {
   const mark = () => box.querySelectorAll('.it').forEach((e, i) => e.classList.toggle('on', i === sel));
   inp.oninput = draw; inp.onfocus = draw;
   inp.onkeydown = e => {
-    const items = box.querySelectorAll('.it[data-area],.it[data-appl],.it[data-task],.it[data-rec],.it[data-proj],.it[data-bel],.it[data-doc],.it[data-fact]');
+    const items = box.querySelectorAll('.it[data-loc],.it[data-area],.it[data-appl],.it[data-task],.it[data-rec],.it[data-proj],.it[data-bel],.it[data-doc],.it[data-fact]');
     if (e.key === 'ArrowDown') { sel = Math.min(sel + 1, items.length - 1); mark(); e.preventDefault(); }
     else if (e.key === 'ArrowUp') { sel = Math.max(sel - 1, 0); mark(); e.preventDefault(); }
     else if (e.key === 'Enter') { if (items[sel]) items[sel].click(); else { const q = inp.value; close(); inp.blur(); view = { name: 'search', q }; render(); } }

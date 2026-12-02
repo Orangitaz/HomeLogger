@@ -25,8 +25,7 @@ describe('UI (server mode)', () => {
   });
 
   test('add an area through the form and see it listed; it is saved on the server', async () => {
-    await page.click('#addArea, #fabArea, #fabMenu').catch(() => {});
-    if (!(await page.locator('[name=name]').count())) { await page.click('#fabMenu'); await page.click('#fabArea'); }
+    await page.click('#fabDash'); await page.click('.sheet [data-k=area]');
     await page.fill('[name=name]', 'Test Kitchen'); await page.click('#ok');
     await page.waitForSelector('text=Test Kitchen');
     assert.ok((await s.api('GET', '/api/all')).areas.some(a => a.name === 'Test Kitchen'));

@@ -5,10 +5,19 @@
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.HLCore = Object.assign(root.HLCore || {}, factory());
 })(typeof self !== 'undefined' ? self : this, function () {
-  // 1 = the data layout of HomeLogger 1.0 to 1.7 (areas, tasks, records, documents, facts, projects, appliances, belongings, checks).
-  const SCHEMA_VERSION = 1;
+  // 1 = the data layout of HomeLogger 1.0 to 1.8 (areas, tasks, records, documents, facts, projects, appliances, belongings, checks).
+  // 2 = HomeLogger 2.0: adds `locations` (buildings, floors, rooms, outdoor) and a `locationIds` list on everything that can live somewhere.
+  const SCHEMA_VERSION = 2;
+  // Collections whose items can be linked to one or more locations.
+  const LOCATION_LINKED = ['tasks', 'records', 'documents', 'facts', 'projects', 'appliances', 'belongings'];
+  const LOCATION_KINDS = ['building', 'floor', 'room', 'outdoor', 'other'];
   // target version -> function(db) that upgrades a COPY of the data by one version.
-  const MIGRATIONS = {};
+  const MIGRATIONS = {
+    2: db => {
+      if (!Array.isArray(db.locations)) db.locations = [];
+      for (const c of LOCATION_LINKED) for (const x of db[c] || []) if (x && typeof x === 'object' && !Array.isArray(x.locationIds)) x.locationIds = [];
+    },
+  };
 
   const isColl = (k, v) => Array.isArray(v) && k !== 'deleted';
   const clone = x => JSON.parse(JSON.stringify(x));
@@ -40,5 +49,5 @@
     return problems;
   }
 
-  return { SCHEMA_VERSION, MIGRATIONS, migrate, checkInvariants };
+  return { SCHEMA_VERSION, MIGRATIONS, LOCATION_LINKED, LOCATION_KINDS, migrate, checkInvariants };
 });

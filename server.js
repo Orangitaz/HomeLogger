@@ -28,7 +28,7 @@ fs.mkdirSync(FILES, { recursive: true });
 fs.mkdirSync(BACKUPS, { recursive: true });
 fs.mkdirSync(QUARANTINE, { recursive: true });
 
-const EMPTY = { areas: [], tasks: [], records: [], documents: [], facts: [], projects: [], appliances: [], belongings: [], checks: [], deleted: [], settings: { webhook: '' } };
+const EMPTY = { locations: [], areas: [], tasks: [], records: [], documents: [], facts: [], projects: [], appliances: [], belongings: [], checks: [], deleted: [], settings: { webhook: '' } };
 const fresh = () => JSON.parse(JSON.stringify(EMPTY));
 // Make any loaded/restored data safe to use: every collection is an array of objects that have an id.
 function normalizeDb(d) {
@@ -37,7 +37,7 @@ function normalizeDb(d) {
   if (!out.settings || typeof out.settings !== 'object' || Array.isArray(out.settings)) out.settings = { webhook: '' };
   return out;
 }
-const COLS_ALL = ['areas', 'tasks', 'records', 'documents', 'facts', 'projects', 'appliances', 'belongings', 'checks'];
+const COLS_ALL = ['locations', 'areas', 'tasks', 'records', 'documents', 'facts', 'projects', 'appliances', 'belongings', 'checks'];
 let db = fresh();
 
 let saveTimer = null;
@@ -92,7 +92,7 @@ setInterval(() => { for (const [k, f] of failures) if (Date.now() - (f.last || 0
 let lastS = 0;
 const tick = () => (lastS = Math.max(Date.now(), lastS + 1));
 const ts = x => x.updatedAt || x.createdAt || '';
-const COLS = ['areas', 'tasks', 'records', 'documents', 'facts', 'projects', 'appliances', 'belongings', 'checks'];
+const COLS = ['locations', 'areas', 'tasks', 'records', 'documents', 'facts', 'projects', 'appliances', 'belongings', 'checks'];
 const HEX = /^[a-f0-9]{1,64}$/;
 function stamp(item) { item._s = tick(); return item; }
 function bury(col, item, at) {
@@ -120,26 +120,44 @@ function cors(req, res) {
   res.setHeader('Access-Control-Max-Age', '600');
 }
 
+const { LOCATION_LINKED, LOCATION_KINDS } = core;
 const COLLECTIONS = {
+  // Places in the home: building > floor > room, plus outdoor areas. Items link to them through `locationIds`.
+  locations: ['parentId', 'kind', 'name', 'icon', 'notes', 'details', 'order'],
   areas: ['name', 'icon', 'color', 'notes', 'coverId', 'details', 'order'],
-  tasks: ['areaId', 'title', 'intervalMonths', 'nextDue', 'lastDone', 'notes'],
-  records: ['areaId', 'projectId', 'type', 'date', 'title', 'vendor', 'notes', 'parts', 'cost'],
-  documents: ['areaId', 'recordId', 'projectId', 'factId', 'applianceId', 'belongingId', 'category', 'title', 'notes', 'expires', 'fileId', 'fileName', 'mime', 'size'],
+  tasks: ['locationIds', 'areaId', 'title', 'intervalMonths', 'nextDue', 'lastDone', 'notes'],
+  records: ['locationIds', 'areaId', 'projectId', 'type', 'date', 'title', 'vendor', 'notes', 'parts', 'cost'],
+  documents: ['locationIds', 'areaId', 'recordId', 'projectId', 'factId', 'applianceId', 'belongingId', 'category', 'title', 'notes', 'expires', 'fileId', 'fileName', 'mime', 'size'],
   // Home info: shutoff locations, paint colors, sizes, contacts... (photos are documents with factId)
-  facts: ['category', 'title', 'value', 'notes'],
+  facts: ['locationIds', 'category', 'title', 'value', 'notes'],
   // Upgrade projects with status, checklist and budget (before/after photos are documents with projectId)
-  projects: ['areaId', 'title', 'status', 'notes', 'startDate', 'endDate', 'budget', 'checklist'],
+  projects: ['locationIds', 'areaId', 'title', 'status', 'notes', 'startDate', 'endDate', 'budget', 'checklist'],
   // Appliance & system register (nameplate photos and manuals are documents with applianceId)
-  appliances: ['areaId', 'name', 'brand', 'model', 'serial', 'purchaseDate', 'warrantyEnd', 'price', 'store', 'notes'],
+  appliances: ['locationIds', 'areaId', 'name', 'brand', 'model', 'serial', 'purchaseDate', 'warrantyEnd', 'price', 'store', 'notes'],
   // Belongings inventory for insurance (photos are documents with belongingId)
-  belongings: ['room', 'name', 'qty', 'value', 'purchaseDate', 'serial', 'notes'],
+  belongings: ['locationIds', 'room', 'name', 'qty', 'value', 'purchaseDate', 'serial', 'notes'],
   // Seasonal checklist ticks: key = "<year>-<season>:<job>"
   checks: ['key', 'done'],
 };
 
+function cleanSettings(body) {
+  const o = {};
+  if (typeof body.webhook === 'string') o.webhook = body.webhook.slice(0, 500);
+  if (body.dashboard && typeof body.dashboard === 'object') {
+    const list = v => (Array.isArray(v) ? v.filter(x => typeof x === 'string' && /^[a-z]{2,20}$/.test(x)).slice(0, 30) : []);
+    o.dashboard = { order: list(body.dashboard.order), hidden: list(body.dashboard.hidden) };
+  }
+  return o;
+}
+const CLEAN = {
+  locationIds: v => [...new Set((Array.isArray(v) ? v : []).filter(x => typeof x === 'string' && HEX.test(x)))].slice(0, 40),
+  parentId: v => (typeof v === 'string' && HEX.test(v) ? v : ''),
+  kind: v => (LOCATION_KINDS.includes(v) ? v : 'room'),
+  details: v => { const o = {}; if (v && typeof v === 'object' && !Array.isArray(v)) for (const [k, x] of Object.entries(v).slice(0, 60)) if (typeof x === 'string' || typeof x === 'number') o[String(k).slice(0, 60)] = String(x).slice(0, 500); return o; },
+};
 function pick(body, keys) {
   const o = {};
-  for (const k of keys) if (body[k] !== undefined) o[k] = body[k];
+  for (const k of keys) if (body[k] !== undefined) o[k] = CLEAN[k] ? CLEAN[k](body[k]) : body[k];
   return o;
 }
 
@@ -176,7 +194,22 @@ function deleteDoc(d) { removeFile(d.fileId); }
 const fileExists = fid => HEX.test(fid || '') && fs.existsSync(path.join(FILES, fid));
 
 // Remove items whose parent (area, work entry, project, home-info item) no longer exists, e.g. after a sync merge.
+// Locations: keep the tree and the links tidy (no dangling ids, no loops).
+function tidyLocations() {
+  const ids = new Set(db.locations.map(l => l.id));
+  for (const l of db.locations) {
+    if (l.parentId && !ids.has(l.parentId)) { l.parentId = ''; stamp(l); }
+    const seen = new Set([l.id]); let p = l.parentId;
+    while (p) { if (seen.has(p)) { l.parentId = ''; stamp(l); break; } seen.add(p); const n = db.locations.find(x => x.id === p); p = n ? n.parentId : ''; }
+  }
+  for (const c of LOCATION_LINKED) for (const x of db[c]) {
+    if (!Array.isArray(x.locationIds)) { x.locationIds = []; continue; }
+    const ok = x.locationIds.filter(i => ids.has(i));
+    if (ok.length !== x.locationIds.length) { x.locationIds = ok; stamp(x); }
+  }
+}
 function dropOrphans() {
+  tidyLocations();
   const ids = c => new Set(db[c].map(x => x.id));
   const keep = (col, bad) => { db[col] = db[col].filter(x => { if (!bad(x)) return true; bury(col, x); if (col === 'documents') deleteDoc(x); return false; }); };
   const areaIds = ids('areas');
@@ -196,7 +229,14 @@ function cascade(col, item) {
     gone.forEach(x => { bury(c, x); if (c === 'documents') deleteDoc(x); });
     return new Set(gone.map(x => x.id));
   };
-  if (col === 'areas') {
+  if (col === 'locations') {
+    // Nothing is lost when a place is deleted: its rooms move up one level and everything linked to it moves to its parent.
+    const up = item.parentId && db.locations.some(l => l.id === item.parentId) ? item.parentId : '';
+    for (const l of db.locations) if (l.parentId === item.id) { l.parentId = up; l.updatedAt = now(); stamp(l); }
+    for (const c of LOCATION_LINKED) for (const x of db[c]) if ((x.locationIds || []).includes(item.id)) {
+      x.locationIds = [...new Set(x.locationIds.map(i => (i === item.id ? up : i)).filter(Boolean))]; x.updatedAt = now(); stamp(x);
+    }
+  } else if (col === 'areas') {
     drop('tasks', t => t.areaId === item.id);
     const recs = drop('records', r => r.areaId === item.id);
     const projs = drop('projects', p => p.areaId === item.id);
@@ -466,9 +506,9 @@ const server = http.createServer(async (req, res) => {
 
     if (a === 'settings' && req.method === 'PUT') {
       const body = JSON.parse((await readBody(req, 1e6)).toString() || '{}');
-      db.settings = Object.assign({}, db.settings, pick(body, ['webhook']));
+      db.settings = Object.assign({}, db.settings, cleanSettings(body));
       save();
-      audit('settings.update', { keys: Object.keys(pick(body, ['webhook'])) });
+      audit('settings.update', { keys: Object.keys(cleanSettings(body)) });
       return send(res, 200, db.settings);
     }
 
@@ -546,6 +586,8 @@ const server = http.createServer(async (req, res) => {
         const body = JSON.parse((await readBody(req, 5e6)).toString() || '{}');
         const created = now();
         const item = Object.assign({ id: id(), createdAt: created, updatedAt: created }, pick(body, keys));
+        if (a === 'locations') { if (!String(item.name || '').trim()) throw httpError(400, 'A place needs a name'); if (item.parentId && !list.some(l => l.id === item.parentId)) throw httpError(400, 'Parent not found'); if (!item.kind) item.kind = 'room'; }
+        if (LOCATION_LINKED.includes(a)) { const ok = new Set(db.locations.map(l => l.id)); item.locationIds = (item.locationIds || []).filter(i => ok.has(i)); }
         list.push(stamp(item));
         save();
         return send(res, 200, item);
@@ -555,7 +597,16 @@ const server = http.createServer(async (req, res) => {
       if (req.method === 'PUT') {
         const body = JSON.parse((await readBody(req, 5e6)).toString() || '{}');
         if (a === 'areas' && body.coverId && item.coverId && body.coverId !== item.coverId) removeFile(item.coverId);
-        Object.assign(item, pick(body, keys), { updatedAt: now() });
+        const patch = pick(body, keys);
+        if (a === 'locations') {
+          if (patch.name !== undefined && !String(patch.name).trim()) throw httpError(400, 'A place needs a name');
+          if (patch.parentId) { // never move a place inside itself or one of its own children
+            if (!list.some(l => l.id === patch.parentId)) throw httpError(400, 'Parent not found');
+            for (let p = patch.parentId, n = 0; p && n < 50; n++) { if (p === item.id) throw httpError(400, 'A place cannot be moved inside itself'); const q = list.find(l => l.id === p); p = q ? q.parentId : ''; }
+          }
+        }
+        if (patch.locationIds) { const ok = new Set(db.locations.map(l => l.id)); patch.locationIds = patch.locationIds.filter(i => ok.has(i)); }
+        Object.assign(item, patch, { updatedAt: now() });
         stamp(item);
         save();
         return send(res, 200, item);
@@ -585,7 +636,7 @@ const server = http.createServer(async (req, res) => {
       let rec = null;
       if (body.log !== false) {
         const created = now();
-        rec = { id: id(), createdAt: created, updatedAt: created, areaId: t.areaId, type: 'maintenance', date, title: t.title, vendor: body.vendor || '', notes: body.notes || '', parts: '' };
+        rec = { id: id(), createdAt: created, updatedAt: created, areaId: t.areaId, type: 'maintenance', date, title: t.title, vendor: body.vendor || '', notes: body.notes || '', parts: '', locationIds: (t.locationIds || []).slice() };
         db.records.push(stamp(rec));
       }
       save();

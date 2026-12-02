@@ -1,0 +1,88 @@
+'use strict';
+// Android-app mode (data in the phone's IndexedDB), exercised in a browser with a stand-in AndroidBridge.
+const { test, describe, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const { startServer } = require('./helpers');
+const { chromium } = require('playwright');
+
+describe('phone (local) mode', () => {
+  let s, browser, page, errors;
+  const call = (m, u, b) => page.evaluate(([m, u, b]) => api(m, u, b), [m, u, b]);
+  before(async () => {
+    s = await startServer();
+    browser = await chromium.launch();
+    page = await (await browser.newContext({ viewport: { width: 390, height: 800 } })).newPage(); errors = [];
+    await page.addInitScript(() => { window.AndroidBridge = { printPage() {}, scanBarcode() {}, ocrImage() {} }; });
+    page.on('pageerror', e => errors.push('pageerror: ' + e.message));
+    page.on('console', m => { if (m.type() === 'error' && !/404/.test(m.text())) errors.push('console: ' + m.text()); });
+    page.on('dialog', d => d.accept());
+    await page.goto(s.base + '/#/home'); await page.waitForSelector('#nav');
+  });
+  after(async () => { await browser.close(); await s.stop(); });
+
+  test('runs in local mode, new data starts at the current schema', async () => {
+    assert.equal(await page.evaluate(() => LOCAL), true);
+    assert.equal((await call('GET', '/api/all')).schemaVersion, 2);
+  });
+
+  test('places, links, validation, cascade and task history all work on the phone', async () => {
+    const h = await call('POST', '/api/locations', { name: 'House', kind: 'building' });
+    const r = await call('POST', '/api/locations', { name: 'Den', kind: 'room', parentId: h.id });
+    await assert.rejects(() => call('PUT', '/api/locations/' + h.id, { parentId: r.id }));
+    await assert.rejects(() => call('POST', '/api/locations', { name: ' ' }));
+    const ap = await call('POST', '/api/appliances', { name: 'TV', locationIds: [r.id, 'nope', r.id] });
+    assert.deepEqual(ap.locationIds, [r.id]);
+    const t = await call('POST', '/api/tasks', { title: 'Dust', intervalMonths: '1', locationIds: [r.id] });
+    const done = await call('POST', '/api/tasks/' + t.id + '/done', {});
+    assert.deepEqual(done.record.locationIds, [r.id]);
+    await call('DELETE', '/api/locations/' + r.id);
+    const all = await call('GET', '/api/all');
+    assert.deepEqual(all.appliances[0].locationIds, [h.id]); assert.deepEqual(all.records[0].locationIds, [h.id]);
+    assert.equal(all.records.length, 1);
+    const st = await call('PUT', '/api/settings', { dashboard: { order: ['season', '<x>'], hidden: ['spending'] } });
+    assert.deepEqual(st.dashboard, { order: ['season'], hidden: ['spending'] });
+  });
+
+  test('old phone data (before places) upgrades on open: nothing lost, old copy kept', async () => {
+    await page.evaluate(() => idb.put('kv', 'db', { areas: [{ id: 'aaaaaaaaaaaa', name: 'Kitchen', createdAt: 'x', updatedAt: 'x' }], tasks: [{ id: 'bbbbbbbbbbbb', areaId: 'aaaaaaaaaaaa', title: 'Filter' }],
+      records: [{ id: 'cccccccccccc', title: 'Fixed', date: '2024-01-01', cost: 5 }], documents: [], facts: [], projects: [], appliances: [{ id: 'dddddddddddd', name: 'Fridge' }], belongings: [], checks: [], deleted: [], settings: { webhook: '' } }));
+    await page.reload(); await page.waitForSelector('#nav');
+    const all = await call('GET', '/api/all');
+    assert.equal(all.schemaVersion, 2); assert.deepEqual(all.locations, []);
+    assert.equal(all.tasks.length, 1); assert.deepEqual(all.appliances[0].locationIds, []); assert.equal(all.records[0].cost, 5);
+    assert.equal(await page.evaluate(async () => !!(await idb.get('kv', 'db-before-v1'))), true);
+    assert.deepEqual(errors, []);
+  });
+
+  test('data from a newer app version is refused, not touched', async () => {
+    await page.evaluate(() => idb.put('kv', 'db', { areas: [], schemaVersion: 99, tasks: [] }));
+    await page.reload(); await page.waitForSelector('#app');
+    assert.match(await page.locator('#app').innerText(), /newer HomeLogger/);
+    assert.equal(await page.evaluate(async () => (await idb.get('kv', 'db')).schemaVersion), 99);
+    await page.evaluate(() => idb.put('kv', 'db', null)); await page.evaluate(() => idb.del('kv', 'db'));
+  });
+
+  test('restoring an old backup file upgrades it; a bad one is rejected and data stays', async () => {
+    await page.reload(); await page.waitForSelector('#nav');
+    const old = JSON.stringify({ areas: [{ id: 'aaaaaaaaaaaa', name: 'Roof' }], tasks: [], records: [], documents: [], facts: [], projects: [], appliances: [{ id: 'eeeeeeeeeeee', name: 'Pump' }], belongings: [] });
+    await page.evaluate(async t => { await localRestore(new File([t], 'b.json')); await load(); }, old);
+    const all = await call('GET', '/api/all');
+    assert.equal(all.schemaVersion, 2); assert.equal(all.areas[0].name, 'Roof'); assert.deepEqual(all.appliances[0].locationIds, []);
+    const bad = await page.evaluate(async () => { try { await localRestore(new File(['{"nope":1}'], 'b.json')); return 'accepted'; } catch (e) { return e.message; } });
+    assert.match(bad, /Not a HomeLogger backup/);
+    assert.equal((await call('GET', '/api/all')).areas[0].name, 'Roof');
+  });
+
+  test('sync with the server carries places and links both ways', async () => {
+    await page.evaluate(([base]) => localStorage.setItem('hl-sync', JSON.stringify({ url: base, password: '' })), [s.base]);
+    const loc = await call('POST', '/api/locations', { name: 'Phone room', kind: 'room' });
+    const ap = (await call('GET', '/api/all')).appliances[0]; await call('PUT', '/api/appliances/' + ap.id, { locationIds: [loc.id] });
+    await s.api('POST', '/api/locations', { name: 'Server room', kind: 'room' });
+    await page.evaluate(() => syncNow());
+    await page.waitForFunction(() => !syncing, null, { timeout: 15000 });
+    const srv = await s.api('GET', '/api/all');
+    assert.ok(srv.locations.some(l => l.name === 'Phone room')); assert.deepEqual(srv.appliances.find(a => a.id === ap.id).locationIds, [loc.id]);
+    assert.ok((await call('GET', '/api/all')).locations.some(l => l.name === 'Server room'));
+    assert.deepEqual(errors, []);
+  });
+});

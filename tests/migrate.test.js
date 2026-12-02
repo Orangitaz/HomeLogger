@@ -25,7 +25,7 @@ describe('schema core', () => {
 describe('loadAndMigrate', () => {
   const setup = db => { const d = tmpDir('mig'); fs.mkdirSync(path.join(d, 'files')); fs.writeFileSync(path.join(d, 'files', 'aaaaaaaaaaaaaaaa'), 'x'); fs.writeFileSync(path.join(d, 'db.json'), JSON.stringify(db)); return { d, o: { dbFile: path.join(d, 'db.json'), filesDir: path.join(d, 'files'), backupsDir: path.join(d, 'backups'), appVersion: 't' } }; };
   test('same version: nothing happens, no backup', async () => {
-    const { d, o } = setup(sample()); const r = await loadAndMigrate(o);
+    const { d, o } = setup(sample()); const r = await loadAndMigrate(Object.assign({ schemaVersion: 1 }, o));
     assert.equal(r.migrated, null); assert.equal(fs.existsSync(o.backupsDir), false); rm(d);
   });
   test('upgrade writes a verified backup first and keeps all data', async () => {
@@ -76,5 +76,26 @@ describe('old data shapes load in the real server', () => {
     const r = await runServerOnce(d);
     assert.notEqual(r.code, 0); assert.match(r.output, /schema version 99/);
     assert.equal(fs.readFileSync(path.join(d, 'db.json'), 'utf8'), txt); rm(d);
+  });
+});
+
+describe('real migration 1 -> 2 (locations)', () => {
+  test('adds locations and locationIds, keeps every record and the file link, writes a verified backup first', async () => {
+    const d = tmpDir('v2'); const fid = 'aaaaaaaaaaaaaaaa'; fs.mkdirSync(path.join(d, 'files')); fs.writeFileSync(path.join(d, 'files', fid), 'bytes');
+    const old = { areas: [{ id: 'aaaaaaaaaaaa', name: 'Kitchen' }], tasks: [{ id: 'bbbbbbbbbbbb', areaId: 'aaaaaaaaaaaa', title: 'T' }], records: [{ id: 'cccccccccccc', title: 'R', date: '2024-01-01' }],
+      documents: [{ id: 'dddddddddddd', title: 'Doc', fileId: fid }], facts: [], projects: [], appliances: [{ id: 'eeeeeeeeeeee', name: 'Fridge' }], belongings: [{ id: 'ffffffffffff', name: 'TV' }], checks: [] };
+    fs.writeFileSync(path.join(d, 'db.json'), JSON.stringify(old));
+    const s = await startServer({ dataDir: d });
+    try {
+      const all = await s.api('GET', '/api/all');
+      assert.deepEqual(all.locations, []);
+      for (const c of ['tasks', 'records', 'documents', 'appliances', 'belongings']) for (const x of all[c]) assert.deepEqual(x.locationIds, [], c);
+      assert.equal(all.tasks[0].areaId, 'aaaaaaaaaaaa'); assert.equal(all.documents[0].fileId, fid);
+      assert.equal((await s.api('GET', '/api/version')).schemaVersion, 2);
+      const b = fs.readdirSync(path.join(d, 'backups')).filter(n => n.startsWith('pre-migration-v1-to-v2'));
+      assert.equal(b.length, 1);
+      const { verifyArchive } = require('../lib/archive'); const m = (await verifyArchive(path.join(d, 'backups', b[0]))).manifest;
+      assert.equal(m.counts.tasks, 1); assert.ok(m.files[fid]);
+    } finally { await s.stop(); rm(d); }
   });
 });

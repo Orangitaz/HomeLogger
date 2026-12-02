@@ -9,6 +9,7 @@ describe('API', () => {
 
   test('every collection supports create, update and delete, and drops unknown fields', async () => {
     const bodies = {
+      locations: { name: 'Kitchen', kind: 'room' },
       areas: { name: 'Kitchen', icon: '🍳' }, tasks: { title: 'Filter', intervalMonths: '3' }, records: { title: 'Fixed', date: today() },
       documents: { title: 'Manual', category: 'Manual' }, facts: { title: 'Main water', category: 'Shutoffs' }, projects: { title: 'Deck', status: 'active' },
       appliances: { name: 'Fridge', model: 'X1' }, belongings: { name: 'TV', room: 'Living room', value: 500 }, checks: { key: '2026-fall:gutters', done: true },
@@ -27,7 +28,7 @@ describe('API', () => {
 
   test('GET /api/all returns every collection and no tombstones', async () => {
     const all = await s.api('GET', '/api/all');
-    for (const c of ['areas', 'tasks', 'records', 'documents', 'facts', 'projects', 'appliances', 'belongings', 'checks']) assert.ok(Array.isArray(all[c]), c);
+    for (const c of ['locations', 'areas', 'tasks', 'records', 'documents', 'facts', 'projects', 'appliances', 'belongings', 'checks']) assert.ok(Array.isArray(all[c]), c);
     assert.equal(all.deleted, undefined);
   });
 
@@ -108,7 +109,7 @@ describe('API', () => {
     await assert.rejects(() => s.api('GET', '/api/nope'), e => e.status === 404);
     await assert.rejects(() => s.api('POST', '/api/status', {}), e => e.status === 404);
     const v = await s.api('GET', '/api/version');
-    assert.ok(v.version); assert.equal(v.schemaVersion, 1); assert.equal(v.auth, false);
+    assert.ok(v.version); assert.equal(v.schemaVersion, 2); assert.equal(v.auth, false);
   });
 
   test('sync: a second device receives changes and deletions, newest edit wins, an older edit loses to a delete', async () => {

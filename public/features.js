@@ -133,6 +133,7 @@ function factView(f) {
   sheet(`<h3>${factIcon(f.category)} ${esc(f.title)}</h3>
     <dl class="kv"><dt>Category</dt><dd>${esc(f.category || '')}</dd>${f.value ? '<dt>Where</dt><dd>' + esc(f.value) + '</dd>' : ''}${f.notes ? '<dt>Notes</dt><dd>' + esc(f.notes) + '</dd>' : ''}</dl>
     ${ph.length ? '<h2>Photos</h2><div class="phs">' + ph.map(d => (d.mime || '').startsWith('image/') ? `<img data-doc="${d.id}" src="${fileUrl(d.fileId)}">` : `<div class="thumb" data-doc="${d.id}">📄</div>`).join('') + '</div>' : ''}
+    ${locLine('facts', f)}
     <div class="actions"><button class="btn sec" id="addPh">📷 Add photo</button><button class="btn" id="edit">Edit</button></div>`,
   el => {
     el.querySelector('#edit').onclick = () => { el.close(); factForm(f); };
@@ -218,6 +219,7 @@ function renderProject() {
     h += `<div class="card" style="margin:8px 0"><div class="two"><div><div class="small">Spent</div><div class="big2" ${over ? 'style="color:var(--bad-t)"' : ''}>${money(spent)}</div></div><div><div class="small">Budget</div><div class="big2">${budget ? money(budget) : '—'}</div></div></div>${budget ? bar(Math.min(100, Math.round(100 * spent / budget))) : ''}</div>`;
   }
   if (p.notes) h += `<div class="card" style="margin:8px 0">${esc(p.notes)}</div>`;
+  h += locLine('projects', p);
   h += '<h2>Steps' + (pc != null ? ' · ' + pc + '%' : '') + '</h2>';
   h += (p.checklist || []).length ? (p.checklist || []).map((x, i) => `<label class="pick"><input type="checkbox" data-chk="${i}" ${x.done ? 'checked' : ''}><span style="${x.done ? 'text-decoration:line-through;color:var(--mut)' : ''}">${esc(x.t)}</span></label>`).join('') : '<div class="small">No steps yet. Add some with Edit.</div>';
   h += '<h2>Photos</h2>';
