@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.1.2
+- "Equipment" is now **Appliances & Systems** everywhere (menu, page titles, breadcrumbs, Add sheet, search, dashboard, places). Links, QR labels and data are unchanged.
+
 ## 2.1.1
 - **Equipment types.** Every piece of equipment now has a type: Kitchen, Laundry, Heating & Cooling, Water & Plumbing, Electrical & Network, Structure & Exterior (roof, siding, windows, gutters, deck…), Outdoor, Safety, Garage & Doors, Other. The Equipment list is grouped by type with filter chips; the Add form shows each type's usual examples as quick picks; leaving the type empty makes the app guess it from the name (existing items are placed the same way, nothing to migrate).
 - New suggested maintenance tasks for roof, gutters, windows, siding, deck, chimney, water filters and fire extinguishers.

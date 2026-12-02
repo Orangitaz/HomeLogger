@@ -61,7 +61,7 @@ describe('equipment page, universal Add and QR labels', () => {
     const t = await page.locator('#app').innerText();
     for (const w of [/Bosch/, /SHP65/, /FD123/, /Kitchen/, /Clean filter/, /Replaced pump/, /Purchased/, /Warranty ends/, /\$120\.00/]) assert.match(t, w);
     assert.match(page.url(), new RegExp('#/equipment/' + ids.ap));
-    assert.match((await page.locator('#crumbs').innerText()).replace(/\s+/g, ' '), /Dashboard › Equipment › Dishwasher/);
+    assert.match((await page.locator('#crumbs').innerText()).replace(/\s+/g, ' '), /Dashboard › Appliances & Systems › Dishwasher/);
     await page.reload(); await page.waitForSelector('.hero >> text=Dishwasher');
     assert.deepEqual(errors, []);
   });

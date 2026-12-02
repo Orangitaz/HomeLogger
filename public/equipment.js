@@ -50,13 +50,13 @@ function renderEquipment() {
   const rows = [['Serial', x.serial], ['Purchased', x.purchaseDate && fmt(x.purchaseDate)], ['Price', num(x.price) && money(num(x.price))], ['Store', x.store], ['Warranty', x.warrantyEnd && (w ? w.txt : fmt(x.warrantyEnd))], ['System / area', a && a.name], ['Spent on upkeep', spent && money(spent)], ['Notes', x.notes]].filter(r => r[1]);
   if (rows.length) h += `<div class="card" style="margin-bottom:8px"><dl class="kv">${rows.map(r => `<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl></div>`;
   h += locLine('appliances', x);
-  h += `<h2>Maintenance · ${tasks.length}</h2>` + (tasks.length ? tasks.map(t => taskRow(t, false)).join('') : '<div class="small" style="margin-bottom:8px">No recurring tasks for this equipment yet.</div>');
+  h += `<h2>Maintenance · ${tasks.length}</h2>` + (tasks.length ? tasks.map(t => taskRow(t, false)).join('') : '<div class="small" style="margin-bottom:8px">No recurring tasks for this yet.</div>');
   h += `<div class="actions" style="margin:6px 0 0"><button class="btn sec" id="eqTask">+ Add task</button>${applTaskList(x) ? '<button class="btn sec" id="eqSuggest">🛠️ Suggested tasks</button>' : ''}</div>`;
   h += '<h2>Photos &amp; manuals</h2>' + (docs.length ? (imgs.length ? '<div class="phs">' + imgs.map(d => `<img data-doc="${d.id}" src="${fileUrl(d.fileId)}" alt="${esc(d.title)}">`).join('') + '</div>' : '') + files.map(docRow).join('') : '<div class="small">No photos or manuals yet.</div>');
   h += '<div class="actions" style="margin:6px 0 0"><button class="btn sec" id="eqPhoto">📎 Add photo / manual</button></div>';
   h += '<h2>Timeline</h2>';
   if (tl.upcoming.length) h += '<div class="small" style="margin:0 0 4px">Coming up</div>' + tl.upcoming.map(tlRow).join('') + '<div class="small" style="margin:10px 0 4px">History</div>';
-  h += tl.past.length ? tl.past.map(tlRow).join('') : '<div class="small">Nothing yet. Work you log on this equipment, files you add and key dates appear here.</div>';
+  h += tl.past.length ? tl.past.map(tlRow).join('') : '<div class="small">Nothing yet. Work you log on this item, files you add and key dates appear here.</div>';
   h += `<div class="actions" style="margin-top:18px"><button class="btn sec" id="eqRetire">${retired ? '↩︎ Mark as in use' : '📦 Retire (keep history)'}</button><button class="btn bad" id="eqDel">Delete</button></div>`;
   return h;
 }
@@ -76,9 +76,9 @@ function renderLabels() {
   const chosen = [...eq.filter(x => picked.includes(x.id)).map(x => ['equipment', x]), ...pl.filter(l => picked.includes(l.id)).map(l => ['location', l])];
   const pageSize = LABEL_SIZES[size][1];
   let h = `<style id="pageStyle">@page{size:${pageSize};margin:${size === 'sheet' ? '0.5in' : '0'}}</style>
-    <div class="noprint"><div class="card" style="margin-bottom:10px"><p class="small" style="margin-top:0">Print, cut and stick these on the equipment or at the place. Scanning one with a phone camera opens it in HomeLogger${LOCAL && !(syncCfg() || {}).url ? ' (in this app, use ⌖ Scan label on the Equipment screen)' : ''}.</p>
+    <div class="noprint"><div class="card" style="margin-bottom:10px"><p class="small" style="margin-top:0">Print, cut and stick these on the appliance or at the place. Scanning one with a phone camera opens it in HomeLogger${LOCAL && !(syncCfg() || {}).url ? ' (in this app, use ⌖ Scan label on the Appliances &amp; Systems screen)' : ''}.</p>
     <label>Label size</label><select id="lblSize">${Object.entries(LABEL_SIZES).map(([k, v]) => `<option value="${k}" ${k === size ? 'selected' : ''}>${v[0]}</option>`).join('')}</select>
-    <label>Which labels</label>${eq.length || pl.length ? '' : '<div class="small">Add equipment or places first.</div>'}
+    <label>Which labels</label>${eq.length || pl.length ? '' : '<div class="small">Add an appliance, system or place first.</div>'}
     <div style="max-height:220px;overflow:auto">${eq.map(x => `<label class="pick"><input type="checkbox" data-lbl="${x.id}" ${picked.includes(x.id) ? 'checked' : ''}> 🔌 ${esc(x.name)}</label>`).join('')}${pl.map(l => `<label class="pick"><input type="checkbox" data-lbl="${l.id}" ${picked.includes(l.id) ? 'checked' : ''}> ${esc(locIcon(l))} ${esc(l.name)}</label>`).join('')}</div>
     <div class="actions"><button class="btn sec" id="lblAll">Select all</button><button class="btn sec" id="lblNone">None</button><button class="btn" id="lblPrint" ${chosen.length ? '' : 'disabled'}>🖨️ Print ${chosen.length}</button></div></div></div>
     <div class="labels labels-${size}">${chosen.map(([k, i]) => labelCard(k, i)).join('')}</div>`;
@@ -118,7 +118,7 @@ document.addEventListener('click', async e => {
   if (q('#eqRetire')) { const r = x.state === 'retired'; await api('PUT', '/api/appliances/' + x.id, { state: r ? 'active' : 'retired', retiredDate: r ? '' : today() }); await load(); render(); return toast(r ? 'Marked as in use' : 'Retired. History kept.'); }
   if (q('#eqDel')) {
     if (!confirm('Delete "' + x.name + '" and its photos and manuals?\n\nIts maintenance tasks and history entries are kept (they just stop pointing at it).\nTo keep the record of this equipment, use Retire instead.')) return;
-    await api('DELETE', '/api/appliances/' + x.id); await load(); go({ name: 'appliances' }); toast('Equipment deleted');
+    await api('DELETE', '/api/appliances/' + x.id); await load(); go({ name: 'appliances' }); toast('Deleted');
   }
 });
 document.addEventListener('change', e => { if (e.target.id === 'lblSize' && view.name === 'labels') { view.size = e.target.value; render(); } });

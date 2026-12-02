@@ -36,7 +36,7 @@ function addSheet() {
   const opts = {
     rec: ['🔧 Log work (maintenance, repair, upgrade)', () => recordForm(c.areaId, null, c.projectId ? { projectId: c.projectId } : undefined)],
     task: ['⏰ Recurring maintenance task', () => taskForm(c.areaId)],
-    appl: ['🔌 Equipment', () => applianceForm()],
+    appl: ['🔌 Appliance or system', () => applianceForm()],
     bel: ['🛋️ Inventory item', () => belongingForm()],
     doc: ['📎 Document / receipt / photo', () => docForm(c.areaId)],
     proj: ['🏗️ Project', () => projectForm()],

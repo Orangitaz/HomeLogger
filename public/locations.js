@@ -1,5 +1,5 @@
 'use strict';
-// My Home: buildings, floors, rooms and outdoor areas. Anything (equipment, inventory, tasks, history, documents,
+// My Home: buildings, floors, rooms and outdoor areas. Anything (appliances and systems, inventory, tasks, history, documents,
 // projects, home info) can be linked to one or more places. Moving or deleting a place never loses history.
 
 const LOC_KINDS = {
@@ -10,7 +10,7 @@ const ROOM_SUGGEST = ['Kitchen', 'Living room', 'Dining room', 'Bedroom', 'Prima
 const OUTDOOR_SUGGEST = ['Front yard', 'Back yard', 'Driveway', 'Deck / patio', 'Shed', 'Roof', 'Fence', 'Garden', 'Pool'];
 // Linkable collections: what they are called, how to open a row, and which field holds the name.
 const LOC_TYPES = [
-  { col: 'appliances', label: 'Equipment', icon: '🔌', name: x => x.name, attr: 'data-appl', sub: x => [x.brand, x.model].filter(Boolean).join(' ') },
+  { col: 'appliances', label: 'Appliances & systems', icon: '🔌', name: x => x.name, attr: 'data-appl', sub: x => [x.brand, x.model].filter(Boolean).join(' ') },
   { col: 'belongings', label: 'Inventory', icon: '🛋️', name: x => x.name, attr: 'data-bel', sub: x => x.room || '' },
   { col: 'tasks', label: 'Maintenance', icon: '⏰', name: x => x.title, attr: 'data-task', sub: x => (x.nextDue ? 'due ' + fmt(x.nextDue) : 'no date') },
   { col: 'records', label: 'History', icon: '🔧', name: x => x.title, attr: 'data-rec', sub: x => fmt(x.date) },
@@ -62,7 +62,7 @@ const locNames = ids => (ids || []).map(i => locOf(i)).filter(Boolean).map(l => 
 // ----- My Home screen -----
 function locRow(l, depth) {
   const st = locStats(l.id), k = LOC_KINDS[l.kind] || LOC_KINDS.room;
-  const bits = [st.rooms ? st.rooms + (st.rooms === 1 ? ' place' : ' places') : '', st.equip ? st.equip + ' equipment' : '', st.inv ? st.inv + ' items' : ''].filter(Boolean).join(' · ');
+  const bits = [st.rooms ? st.rooms + (st.rooms === 1 ? ' place' : ' places') : '', st.equip ? st.equip + (st.equip === 1 ? ' appliance' : ' appliances') : '', st.inv ? st.inv + ' items' : ''].filter(Boolean).join(' · ');
   return `<div class="row" data-loc="${l.id}" style="margin-left:${Math.min(depth, 4) * 18}px"><div class="thumb">${esc(locIcon(l))}</div><div class="grow"><div class="t">${esc(l.name)}</div><div class="s">${esc(k.label)}${bits ? ' · ' + esc(bits) : ''}</div></div>
     ${st.over ? '<span class="pill bad">' + st.over + ' overdue</span>' : st.soon ? '<span class="pill warn">' + st.soon + ' due soon</span>' : ''}</div>`;
 }
@@ -250,7 +250,7 @@ function linkHereSheet(l, type) {
 function moveContentsSheet(l) {
   const flat = locFlat().filter(x => x.l.id !== l.id);
   if (!flat.length) return toast('Add another place first');
-  sheet(`<h3>Move everything from “${esc(l.name)}”</h3><p class="small" style="margin-top:0">Equipment, inventory, tasks, history, documents, projects and home info linked here will be linked to the place you choose instead. Nothing is deleted.</p>
+  sheet(`<h3>Move everything from “${esc(l.name)}”</h3><p class="small" style="margin-top:0">Appliances, systems, inventory, tasks, history, documents, projects and home info linked here will be linked to the place you choose instead. Nothing is deleted.</p>
     <label>Move to</label><select name="to">${flat.map(x => `<option value="${x.l.id}">${'  '.repeat(x.depth)}${esc(x.l.name)}</option>`).join('')}</select>
     <div class="actions"><button class="btn sec" id="cancel">Cancel</button><button class="btn" id="ok">Move</button></div>`,
   el => {

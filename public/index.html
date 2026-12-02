@@ -918,13 +918,13 @@ function renderSettings() {
 
 // Sections of the app. Maintenance, Expenses and Contacts join this list in later releases, when they have real screens.
 const SECTIONS = [
-  { v: 'home', i: '📊', t: 'Dashboard' }, { v: 'myhome', i: '🏡', t: 'My Home' }, { v: 'appliances', i: '🔌', t: 'Equipment' },
+  { v: 'home', i: '📊', t: 'Dashboard' }, { v: 'myhome', i: '🏡', t: 'My Home' }, { v: 'appliances', i: '🔌', t: 'Appliances & Systems' },
   { v: 'projects', i: '🏗️', t: 'Projects' }, { v: 'belongings', i: '🛋️', t: 'Inventory' }, { v: 'docs', i: '📁', t: 'Documents' },
   { v: 'report', i: '📄', t: 'Reports' }, { v: 'settings', i: '⚙️', t: 'Settings' },
 ];
 const ROOTS = [...SECTIONS.map(x => x.v), 'search'];
 const SECTION_OF = { equipment: 'appliances', labels: 'appliances', location: 'myhome', area: 'myhome', info: 'myhome', project: 'projects', warranties: 'appliances', season: 'home', search: 'home' };
-const TITLES = { equipment: 'Equipment', labels: 'Labels', location: 'Place', home: 'Dashboard', myhome: 'My Home', docs: 'Documents', search: 'Search', settings: 'Settings', info: 'Home info', projects: 'Projects', report: 'Reports', appliances: 'Equipment', warranties: 'Warranties', belongings: 'Inventory', season: 'This season' };
+const TITLES = { equipment: 'Appliance or system', labels: 'Labels', location: 'Place', home: 'Dashboard', myhome: 'My Home', docs: 'Documents', search: 'Search', settings: 'Settings', info: 'Home info', projects: 'Projects', report: 'Reports', appliances: 'Appliances & Systems', warranties: 'Warranties', belongings: 'Inventory', season: 'This season' };
 const sectionOf = n => SECTION_OF[n] || n;
 function viewTitle(v) {
   if (v.name === 'area') return (areaOf(v.id) || {}).name || 'Area';
@@ -1099,7 +1099,7 @@ function searchAll(q, limit) {
   const out = [], add = (kind, icon, attr, id, title, sub) => out.push({ kind, icon, attr, id, title, sub });
   for (const l of S.locations || []) if (m(l.name, l.notes, ...Object.values(l.details || {}))) add('Place', locIcon(l), 'data-loc', l.id, l.name, locPath(l.id).slice(0, -1).map(x => x.name).join(' › '));
   for (const a of S.areas) if (m(a.name, ...Object.values(a.details || {}))) add('Area', a.icon || '🏠', 'data-area', a.id, a.name, '');
-  for (const x of S.appliances) if (m(x.name, x.brand, x.model, x.serial, x.store, x.notes)) add('Equipment', '🔌', 'data-appl', x.id, x.name, [x.brand, x.model].filter(Boolean).join(' '));
+  for (const x of S.appliances) if (m(x.name, x.brand, x.model, x.serial, x.store, x.notes)) add('Appliance', '🔌', 'data-appl', x.id, x.name, [x.brand, x.model].filter(Boolean).join(' '));
   for (const t of S.tasks) if (m(t.title, t.notes)) add('Task', '⏰', 'data-task', t.id, t.title, (areaOf(t.areaId) || {}).name || '');
   for (const r of S.records) if (m(r.title, r.vendor, r.parts, r.notes)) add('History', '🔧', 'data-rec', r.id, r.title, r.date || '');
   for (const p of S.projects) if (m(p.title, p.notes)) add('Project', '🏗️', 'data-proj', p.id, p.title, '');

@@ -34,7 +34,7 @@ const DASH_WIDGETS = [
   { id: 'season', title: 'This season', wide: true, render: () => seasonCard() },
   { id: 'rooms', title: 'Places', render() {
     const L = S.locations || [];
-    if (!L.length) return wHead('Places') + '<div class="card"><p class="small" style="margin-top:0">Organise your home by building, floor and room, and link equipment, inventory and maintenance to where they are.</p><button class="btn" data-go="myhome">Set up my home</button></div>';
+    if (!L.length) return wHead('Places') + '<div class="card"><p class="small" style="margin-top:0">Organise your home by building, floor and room, and link appliances, inventory and maintenance to where they are.</p><button class="btn" data-go="myhome">Set up my home</button></div>';
     const rooms = L.filter(l => l.kind === 'room' || l.kind === 'outdoor' || l.kind === 'other').map(l => ({ l, st: locStats(l.id) }))
       .sort((a, b) => (b.st.over - a.st.over) || (b.st.soon - a.st.soon) || (b.st.equip + b.st.inv) - (a.st.equip + a.st.inv));
     return wHead('Places', ['myhome', 'All']) + (rooms.length ? rooms.slice(0, 5).map(x => locRow(x.l, 0)).join('') : L.slice(0, 5).map(l => locRow(l, 0)).join(''));
@@ -59,7 +59,7 @@ const DASH_WIDGETS = [
   } },
   { id: 'glance', title: 'At a glance', wide: true, render() {
     const val = S.belongings.reduce((s, b) => s + num(b.value) * (num(b.qty) || 1), 0);
-    const tiles = [['myhome', (S.locations || []).length, 'Places'], ['appliances', S.appliances.length, 'Equipment'], ['belongings', S.belongings.length, 'Inventory items' + (val ? ' · ' + money(val).replace(/\.00$/, '') : '')],
+    const tiles = [['myhome', (S.locations || []).length, 'Places'], ['appliances', S.appliances.length, 'Appliances & systems'], ['belongings', S.belongings.length, 'Inventory items' + (val ? ' · ' + money(val).replace(/\.00$/, '') : '')],
       ['docs', S.documents.length, 'Documents'], ['report', S.records.length, 'History entries'], ['myhome', S.tasks.length, 'Maintenance tasks']];
     return wHead('At a glance') + '<div class="tiles">' + tiles.map(([g, n, l]) => `<div class="tile" data-go="${g}"><div class="n">${n}</div><div class="l">${esc(l)}</div></div>`).join('') + '</div>';
   } },
@@ -80,7 +80,7 @@ function renderDashboard() {
   }).filter(Boolean);
   const empty = !S.areas.length && !(S.locations || []).length && !S.tasks.length && !S.appliances.length;
   return `<div class="cz" style="margin-bottom:4px"><div class="grow small">${new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</div><button class="btn sec sm" id="dashCustomize">⚙️ Customize</button></div>` +
-    (empty ? `<div class="empty"><div class="big">🏡</div><p><b>Welcome to HomeLogger</b><br>Start by setting up your home, adding a system you maintain, or the equipment you own.</p><button class="btn" data-go="myhome">Set up my home</button> <button class="btn sec" data-go="appliances">Add equipment</button></div>` : '') +
+    (empty ? `<div class="empty"><div class="big">🏡</div><p><b>Welcome to HomeLogger</b><br>Start by setting up your home, adding a system you maintain, or the appliances you own.</p><button class="btn" data-go="myhome">Set up my home</button> <button class="btn sec" data-go="appliances">Add an appliance</button></div>` : '') +
     `<div class="dash">${parts.join('')}</div>`;
 }
 function dashCustomizeSheet() {

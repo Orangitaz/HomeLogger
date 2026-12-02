@@ -31,7 +31,7 @@ describe('app shell', () => {
     assert.ok(await vis('#nav')); assert.equal(await vis('#side'), false); assert.equal(await vis('.gs'), false);
     await page.click('#nav button[data-v=more]');
     const labels = await page.locator('.more-grid button').allInnerTexts();
-    for (const t of ['Dashboard', 'My Home', 'Equipment', 'Projects', 'Inventory', 'Documents', 'Reports', 'Settings']) assert.ok(labels.some(l => l.includes(t)), t);
+    for (const t of ['Dashboard', 'My Home', 'Appliances & Systems', 'Projects', 'Inventory', 'Documents', 'Reports', 'Settings']) assert.ok(labels.some(l => l.includes(t)), t);
     await page.click('.more-grid button[data-v=appliances]');
     await page.waitForSelector('text=Zanussi Dishwasher');
     assert.match(page.url(), /#\/appliances$/);
