@@ -5,8 +5,12 @@ const assert = require('node:assert/strict');
 const { startServer, today } = require('./helpers');
 const { chromium } = require('playwright');
 
+// Always a full page load (goto to a different #hash alone does not reload the app).
+let page;
+const fresh = async url => { await page.goto('about:blank'); await page.goto(url); };
+
 describe('My Home and Dashboard', () => {
-  let s, browser, page, errors;
+  let s, browser, errors;
   before(async () => {
     s = await startServer();
     browser = await chromium.launch();
@@ -40,18 +44,18 @@ describe('My Home and Dashboard', () => {
     await s.api('PUT', '/api/locations/' + kit.id, { details: { flooring: 'Oak', size: '12x14' }, notes: 'Sunny' });
     const ap = await s.api('POST', '/api/appliances', { name: 'Range Hood', locationIds: [kit.id] });
     await s.api('POST', '/api/tasks', { title: 'Degrease hood filter', intervalMonths: '3', nextDue: today(-2), locationIds: [kit.id] });
-    await page.goto(s.base + '/#/location/' + kit.id); await page.reload(); await page.waitForSelector('.hero');
+    await fresh(s.base + '/#/location/' + kit.id); await page.waitForSelector('.hero');
     const t = await page.locator('#app').innerText();
     assert.match(t, /Oak/); assert.match(t, /12x14/); assert.match(t, /Range Hood/); assert.match(t, /Degrease hood filter/);
     assert.match((await page.locator('#crumbs').innerText()).replace(/\s+/g, ' '), /Dashboard › My Home › Cabin › Kitchen/);
-    await page.goto(s.base + '/#/location/' + cabin.id); await page.reload(); await page.waitForSelector('.hero');
+    await fresh(s.base + '/#/location/' + cabin.id); await page.waitForSelector('.hero');
     assert.match(await page.locator('#app').innerText(), /Range Hood/, 'building shows what is in its rooms');
   });
 
   test('link an existing item from the place, change places from the item, move everything', async () => {
     const all = await s.api('GET', '/api/all'); const loft = all.locations.find(l => l.name === 'Loft'), kit = all.locations.find(l => l.name === 'Kitchen');
     const tv = await s.api('POST', '/api/belongings', { name: 'Old TV', room: 'Loft' });
-    await page.goto(s.base + '/#/location/' + loft.id); await page.reload(); await page.waitForSelector('#linkHere');
+    await fresh(s.base + '/#/location/' + loft.id); await page.waitForSelector('#linkHere');
     await page.click('#linkHere'); await page.click('#lt [data-c=belongings]'); await page.check('.sheet input[type=checkbox]'); await page.click('.sheet #ok');
     await page.waitForSelector('text=Old TV');
     assert.deepEqual((await s.api('GET', '/api/all')).belongings.find(b => b.id === tv.id).locationIds, [loft.id]);
@@ -65,7 +69,7 @@ describe('My Home and Dashboard', () => {
   test('deleting a place keeps its contents; the page reloads cleanly', async () => {
     const all = await s.api('GET', '/api/all'); const kit = all.locations.find(l => l.name === 'Kitchen'), cabin = all.locations.find(l => l.name === 'Cabin');
     await s.api('PUT', '/api/locations/' + kit.id, { parentId: cabin.id });
-    await page.goto(s.base + '/#/location/' + kit.id); await page.reload(); await page.waitForSelector('#editLoc');
+    await fresh(s.base + '/#/location/' + kit.id); await page.waitForSelector('#editLoc');
     await page.click('#editLoc'); await page.click('#delLoc'); await page.waitForSelector('.hero >> text=Cabin');
     const after = await s.api('GET', '/api/all');
     assert.ok(!after.locations.some(l => l.id === kit.id)); assert.equal(after.appliances.find(a => a.name === 'Range Hood').locationIds[0], cabin.id);
@@ -75,7 +79,7 @@ describe('My Home and Dashboard', () => {
   test('dashboard shows real data only, then can be customised and the choice is remembered', async () => {
     await s.api('POST', '/api/records', { title: 'Fixed gutter', date: today(-1), cost: 120, type: 'repair' });
     await s.api('POST', '/api/projects', { title: 'New deck', status: 'active', budget: 1000 });
-    await page.goto(s.base + '/#/home'); await page.reload(); await page.waitForSelector('.dash');
+    await fresh(s.base + '/#/home'); await page.waitForSelector('.dash');
     let t = await page.locator('.dash').innerText();
     assert.match(t, /\$120/); assert.match(t, /New deck/); assert.match(t, /Fixed gutter/); assert.match(t, /at a glance/i);
     await page.click('#dashCustomize');
@@ -96,6 +100,6 @@ describe('My Home and Dashboard', () => {
 
   test('phone width: places tree and dashboard fit the screen', async () => {
     await page.setViewportSize({ width: 360, height: 800 });
-    for (const h of ['#/home', '#/myhome']) { await page.goto(s.base + '/' + h); await page.reload(); await page.waitForSelector('#app *'); assert.ok((await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)) <= 1, h); }
+    for (const h of ['#/home', '#/myhome']) { await fresh(s.base + '/' + h); await page.waitForSelector('#app *'); assert.ok((await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)) <= 1, h); }
   });
 });

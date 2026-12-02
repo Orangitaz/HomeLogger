@@ -4,8 +4,12 @@ const assert = require('node:assert/strict');
 const { startServer } = require('./helpers');
 const { chromium } = require('playwright');
 
+// Always a full page load (goto to a different #hash alone does not reload the app).
+let page;
+const fresh = async url => { await page.goto('about:blank'); await page.goto(url); };
+
 describe('equipment types', () => {
-  let s, browser, page, errors;
+  let s, browser, errors;
   before(async () => {
     s = await startServer();
     browser = await chromium.launch();
@@ -37,7 +41,7 @@ describe('equipment types', () => {
 
   test('the list is grouped by type, can be filtered, and old items without a type are placed by name', async () => {
     await s.api('POST', '/api/appliances', { name: 'Kitchen refrigerator' }); await s.api('POST', '/api/appliances', { name: 'Mystery gadget' });
-    await page.goto(s.base + '/#/appliances'); await page.reload(); await page.waitForSelector('[data-cat]');
+    await fresh(s.base + '/#/appliances'); await page.waitForSelector('[data-cat]');
     const t = (await page.locator('#app').innerText()).toLowerCase();
     for (const h of ['structure & exterior', 'garage & doors', 'kitchen', 'other']) assert.ok(t.includes(h), h);
     await page.click('[data-cat=kitchen]'); const f = await page.locator('#app').innerText();
@@ -47,7 +51,7 @@ describe('equipment types', () => {
 
   test('equipment page shows its type; new structure items get suggested tasks', async () => {
     const roof = (await s.api('GET', '/api/all')).appliances.find(a => a.name === 'Roof');
-    await page.goto(s.base + '/#/equipment/' + roof.id); await page.reload(); await page.waitForSelector('.hero');
+    await fresh(s.base + '/#/equipment/' + roof.id); await page.waitForSelector('.hero');
     assert.match(await page.locator('.hero').innerText(), /Structure & Exterior/);
     await page.click('#eqSuggest'); assert.match(await page.locator('.sheet').innerText(), /Inspect roof and flashing/);
     assert.deepEqual(errors, []);

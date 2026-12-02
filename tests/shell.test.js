@@ -5,8 +5,12 @@ const assert = require('node:assert/strict');
 const { startServer } = require('./helpers');
 const { chromium } = require('playwright');
 
+// Always a full page load (goto to a different #hash alone does not reload the app).
+let page;
+const fresh = async url => { await page.goto('about:blank'); await page.goto(url); };
+
 describe('app shell', () => {
-  let s, browser, ctx, page, errors, ids = {};
+  let s, browser, ctx, errors, ids = {};
   before(async () => {
     s = await startServer();
     const a = await s.api('POST', '/api/areas', { name: 'Kitchen', icon: '🍳' }); ids.area = a.id;
@@ -51,11 +55,11 @@ describe('app shell', () => {
     await page.goForward(); await page.waitForSelector('text=1 tasks');
     await page.reload(); await page.waitForSelector('text=1 tasks');
     assert.equal(await page.title(), 'Kitchen · HomeLogger');
-    await page.goto(s.base + '/#/projects'); await page.reload(); await page.waitForSelector('text=Kitchen remodel');
+    await fresh(s.base + '/#/projects'); await page.waitForSelector('text=Kitchen remodel');
   });
 
   test('breadcrumbs show the path and each step links back', async () => {
-    await page.goto(s.base + '/#/area/' + ids.area); await page.reload(); await page.waitForSelector('#crumbs a');
+    await fresh(s.base + '/#/area/' + ids.area); await page.waitForSelector('#crumbs a');
     assert.equal((await page.locator('#crumbs').innerText()).replace(/\s+/g, ' '), 'Dashboard › My Home › Kitchen');
     await page.click('#crumbs a[data-crumb=myhome]'); await page.waitForSelector('.quick');
     assert.match(page.url(), /#\/myhome$/);
@@ -63,14 +67,14 @@ describe('app shell', () => {
 
   test('bad or unknown addresses fall back to the dashboard instead of breaking', async () => {
     for (const h of ['#/nope', '#/area', '#/area/zzzz', '#/area/ffffffffffff', '#/project/ffffffffffff', '#garbage', '#/__proto__']) {
-      await page.goto(s.base + '/' + h); await page.reload(); await page.waitForSelector('#nav, #side');
+      await fresh(s.base + '/' + h); await page.waitForSelector('#nav, #side');
       assert.ok(await page.locator('#app').innerText(), h);
     }
     assert.deepEqual(errors, []);
   });
 
   test('global search finds equipment, tasks and areas, opens the item, and / focuses it', async () => {
-    await page.goto(s.base + '/#/home'); await page.reload(); await page.waitForSelector('#gs');
+    await fresh(s.base + '/#/home'); await page.waitForSelector('#gs');
     await page.keyboard.press('/'); assert.equal(await page.evaluate(() => document.activeElement.id), 'gs');
     await page.keyboard.type('zanussi'); await page.waitForSelector('#gsr .it');
     assert.match(await page.locator('#gsr').innerText(), /Zanussi Dishwasher/);
@@ -103,7 +107,7 @@ describe('app shell', () => {
     for (const w of [360, 820, 1280]) {
       await page.setViewportSize({ width: w, height: 800 });
       for (const v of ['home', 'myhome', 'appliances', 'projects', 'belongings', 'docs', 'report', 'settings', 'info', 'season']) {
-        await page.goto(s.base + '/#/' + v); await page.reload(); await page.waitForSelector('#app *');
+        await fresh(s.base + '/#/' + v); await page.waitForSelector('#app *');
         const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
         assert.ok(over <= 1, `${v} @${w}: overflow ${over}`);
       }

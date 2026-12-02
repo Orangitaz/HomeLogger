@@ -5,6 +5,10 @@ const fs = require('fs'), path = require('path'), cp = require('child_process');
 const { startServer, today, tmpDir, rm } = require('./helpers');
 const { chromium } = require('playwright');
 
+// Always a full page load (goto to a different #hash alone does not reload the app).
+let page;
+const fresh = async url => { await page.goto('about:blank'); await page.goto(url); };
+
 describe('equipment data', () => {
   let s; before(async () => { s = await startServer(); }); after(() => s.stop());
   test('tasks and history link to equipment; completing a task carries it to the history; state is validated', async () => {
@@ -36,7 +40,7 @@ describe('equipment data', () => {
 });
 
 describe('equipment page, universal Add and QR labels', () => {
-  let s, browser, page, errors, ids = {};
+  let s, browser, errors, ids = {};
   before(async () => {
     s = await startServer();
     const kit = await s.api('POST', '/api/locations', { name: 'Kitchen', kind: 'room' }); ids.kit = kit.id;
@@ -75,20 +79,20 @@ describe('equipment page, universal Add and QR labels', () => {
   });
 
   test('universal Add: in a place, new equipment lands in that place; elsewhere nothing is invented', async () => {
-    await page.goto(s.base + '/#/location/' + ids.kit); await page.reload(); await page.waitForSelector('#editLoc');
+    await fresh(s.base + '/#/location/' + ids.kit); await page.waitForSelector('#editLoc');
     await page.click('#hdrAdd'); assert.match(await page.locator('.sheet').innerText(), /Adding to\s+📍 Kitchen/);
     await page.click('.sheet [data-k=appl]'); await page.fill('.sheet [name=name]', 'Microwave'); await page.click('.sheet #ok');
     await page.waitForTimeout(600);
     assert.deepEqual((await s.api('GET', '/api/all')).appliances.find(a => a.name === 'Microwave').locationIds, [ids.kit]);
     await page.keyboard.press('Escape'); await page.evaluate(() => document.querySelectorAll('.sheet-bg').forEach(e => e.remove()));
-    await page.goto(s.base + '/#/home'); await page.reload(); await page.waitForSelector('.dash');
+    await fresh(s.base + '/#/home'); await page.waitForSelector('.dash');
     await page.click('#hdrAdd'); assert.doesNotMatch(await page.locator('.sheet').innerText(), /Adding to/);
     await page.click('.sheet [data-k=bel]'); await page.fill('.sheet [name=name]', 'Spare lamp'); await page.click('.sheet #ok'); await page.waitForTimeout(500);
     assert.deepEqual((await s.api('GET', '/api/all')).belongings.find(b => b.name === 'Spare lamp').locationIds, []);
   });
 
   test('retire keeps history and shows in the list; delete keeps tasks and history unlinked', async () => {
-    await page.goto(s.base + '/#/equipment/' + ids.ap); await page.reload(); await page.waitForSelector('#eqRetire');
+    await fresh(s.base + '/#/equipment/' + ids.ap); await page.waitForSelector('#eqRetire');
     await page.click('#eqRetire'); await page.waitForSelector('.hero .pill >> text=Retired');
     assert.equal((await s.api('GET', '/api/all')).appliances.find(a => a.id === ids.ap).state, 'retired');
     await page.click('#side button[data-v=appliances]'); await page.waitForSelector('[data-appl]');
@@ -98,7 +102,7 @@ describe('equipment page, universal Add and QR labels', () => {
 
   test('labels: QR codes decode to the equipment and place links; print layout works at each size', async () => {
     await s.api('PUT', '/api/appliances/' + ids.ap, { state: 'active' });
-    await page.goto(s.base + '/#/labels'); await page.reload(); await page.waitForSelector('.lbl svg');
+    await fresh(s.base + '/#/labels'); await page.waitForSelector('.lbl svg');
     const n = await page.locator('.lbl').count(); assert.ok(n >= 3, 'labels for equipment and the place');
     const dir = tmpDir('qr'); const out = [];
     for (let i = 0; i < n; i++) {
@@ -135,17 +139,17 @@ for f in sorted(glob.glob(sys.argv[1] + '/*.png')):
   });
 
   test('a single equipment label opens from its page; picking none disables Print; opening a link from a label works', async () => {
-    await page.goto(s.base + '/#/equipment/' + ids.ap); await page.reload(); await page.waitForSelector('#eqLabel'); await page.click('#eqLabel');
+    await fresh(s.base + '/#/equipment/' + ids.ap); await page.waitForSelector('#eqLabel'); await page.click('#eqLabel');
     await page.waitForSelector('.lbl'); assert.equal(await page.locator('.lbl').count(), 1);
     await page.click('#lblNone'); assert.equal(await page.locator('#lblPrint').isDisabled(), true);
-    await page.goto(s.base + '/#/location/' + ids.kit); await page.reload(); await page.waitForSelector('#editLoc');
+    await fresh(s.base + '/#/location/' + ids.kit); await page.waitForSelector('#editLoc');
     assert.equal(await page.evaluate(() => openFromCode('homelogger://equipment/' + S.appliances[0].id)), true);
     assert.equal(await page.evaluate(() => openFromCode('https://x/y')), false);
   });
 
   test('phone width: equipment page, labels and the Add sheet fit the screen', async () => {
     await page.setViewportSize({ width: 360, height: 800 });
-    for (const h of ['#/equipment/' + ids.ap, '#/labels', '#/appliances']) { await page.goto(s.base + '/' + h); await page.reload(); await page.waitForSelector('#app :is(.hero,.card,.empty,.row,.noprint)'); assert.ok((await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)) <= 1, h); }
+    for (const h of ['#/equipment/' + ids.ap, '#/labels', '#/appliances']) { await fresh(s.base + '/' + h); await page.waitForSelector('#app :is(.hero,.card,.empty,.row,.noprint)'); assert.ok((await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)) <= 1, h); }
     assert.ok(await page.locator('#fabGlobal').isVisible());
   });
 });
