@@ -106,6 +106,8 @@ describe('equipment page, universal Add and QR labels', () => {
       fs.writeFileSync(path.join(dir, i + '.svg'), svg);
       await page.locator('.lbl').nth(i).screenshot({ path: path.join(dir, i + '.png') });
     }
+    const hasCv = cp.spawnSync('python3', ['-I', '-c', 'import cv2']).status === 0;
+    if (!hasCv && !process.env.CI) { rm(dir); return; } // needs opencv (installed in CI): pip install opencv-python-headless
     const dec = cp.spawnSync('python3', ['-I', '-c', `
 import cv2, sys, glob
 d = cv2.QRCodeDetector()
