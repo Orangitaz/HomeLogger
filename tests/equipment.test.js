@@ -104,20 +104,30 @@ describe('equipment page, universal Add and QR labels', () => {
     for (let i = 0; i < n; i++) {
       const svg = await page.locator('.lbl svg').nth(i).evaluate(e => e.outerHTML);
       fs.writeFileSync(path.join(dir, i + '.svg'), svg);
-      await page.locator('.lbl').nth(i).screenshot({ path: path.join(dir, i + '.png') });
+      await page.locator('.lbl svg').nth(i).screenshot({ path: path.join(dir, i + '.png') });
     }
     const hasCv = cp.spawnSync('python3', ['-I', '-c', 'import cv2']).status === 0;
     if (!hasCv && !process.env.CI) { rm(dir); return; } // needs opencv (installed in CI): pip install opencv-python-headless
     const dec = cp.spawnSync('python3', ['-I', '-c', `
 import cv2, sys, glob
-d = cv2.QRCodeDetector()
+det = [cv2.QRCodeDetector()]
+if hasattr(cv2, 'QRCodeDetectorAruco'): det.append(cv2.QRCodeDetectorAruco())
 for f in sorted(glob.glob(sys.argv[1] + '/*.png')):
-    img = cv2.imread(f); img = cv2.resize(img, None, fx=2, fy=2, interpolation=cv2.INTER_NEAREST)
-    v, pts, _ = d.detectAndDecode(img); print(v)
-`, dir]).stdout.toString().trim().split('\n');
-    assert.equal(dec.length, n);
-    assert.ok(dec.every(v => /^http:\/\/127\.0\.0\.1:\d+\/#\/(equipment|location)\/[a-f0-9]+$/.test(v)), dec.join(' | '));
-    assert.ok(dec.some(v => v.endsWith('/equipment/' + ids.ap)) && dec.some(v => v.endsWith('/location/' + ids.kit)));
+    img = cv2.imread(f); img = cv2.copyMakeBorder(img, 60, 60, 60, 60, cv2.BORDER_CONSTANT, value=(255, 255, 255))
+    out = ''
+    for scale in (2, 3, 4):
+        big = cv2.resize(img, None, fx=scale, fy=scale, interpolation=cv2.INTER_NEAREST)
+        for d in det:
+            v, pts, _ = d.detectAndDecode(big)
+            if v: out = v; break
+        if out: break
+    print('QR:' + out)
+`, dir]);
+    const lines = dec.stdout.toString().split('\n').filter(l => l.startsWith('QR:')).map(l => l.slice(3));
+    if (dec.status !== 0) throw new Error('decoder failed: ' + dec.stderr.toString());
+        const decoded = lines; assert.equal(decoded.length, n);
+    assert.ok(decoded.every(v => /^http:\/\/127\.0\.0\.1:\d+\/#\/(equipment|location)\/[a-f0-9]+$/.test(v)), decoded.join(' | '));
+    assert.ok(decoded.some(v => v.endsWith('/equipment/' + ids.ap)) && decoded.some(v => v.endsWith('/location/' + ids.kit)));
     rm(dir);
     for (const sz of ['small', 'large', 'sheet']) { await page.selectOption('#lblSize', sz); assert.equal(await page.locator('.labels-' + sz).count(), 1); assert.match(await page.locator('#pageStyle').innerHTML(), /@page/); }
     await page.pdf({ path: '/dev/null' }).catch(() => {});
