@@ -11,7 +11,7 @@ Self-hosted home maintenance, upgrades and document storage. Runs on TrueNAS (cu
 - Barcode scanning for belongings (Android; product name looked up at upcitemdb.com)
 - Appliance register (model, serial, warranty, nameplate photo; reads the nameplate on Android) with a warranties view, a seasonal "This season" checklist on the Home screen, and a room-by-room belongings inventory for insurance (CSV export, includable in the report)
 - Android app: read receipts from a photo (on the phone), print/save the report as PDF
-- Search across everything, backup/restore, 14 automatic daily backups, optional webhook alerts, a `/api/status` summary for Home Assistant
+- Search across everything, backup/restore, 14 automatic daily backups, maintenance with priorities, custom repeats, skip/snooze and history, daily reminders via ntfy or webhook, a `/api/status` summary for Home Assistant
 
 ## Run
 ```

@@ -16,7 +16,7 @@ All endpoints are under `/api`, JSON in and out. If `HOMELOGGER_PASSWORD` is set
 - `POST /api/<col>` create (unknown fields dropped), `PUT /api/<col>/<id>` update, `DELETE /api/<col>/<id>`.
 - Deleting an area removes its tasks, records, projects and documents; appliances are kept and unlinked. Deleting a record, appliance, belonging or fact removes its documents; deleting a project unlinks its work entries.
 - `POST /api/tasks/<id>/done` body `{ date?, cost?, notes?, log? }` → `{ task, record }`; rolls `nextDue` forward and writes a history record unless `log:false`.
-- `PUT /api/settings` → alert webhook settings.
+- `PUT /api/settings` → settings (`webhook`, `reminders`, `dashboard`). Secrets are write-only: `GET /api/all` returns `webhookSet` and `reminders.ntfy.tokenSet` instead. Blank webhook/token keeps the saved value; `clearWebhook: true` / `ntfy.clearToken: true` remove them.
 
 ## Files
 - `POST /api/files` raw body → `{ fileId }` (empty body is 400).
@@ -43,3 +43,11 @@ All endpoints are under `/api`, JSON in and out. If `HOMELOGGER_PASSWORD` is set
 
 ## Equipment types (2.1.1)
 - `appliances.category`: one of `kitchen, laundry, hvac, water, electrical, structure, outdoor, safety, garage, other`; anything else is stored as `""` (the app then guesses from the name).
+
+## Maintenance (2.2)
+- `tasks` add `priority` (`low|normal|high|critical`), `intervalDays` (1–3650; used before `intervalMonths`), `estCost`, `remindDays` (0–90 or ""), `snoozedUntil` (date), `vendor`. `records` add `taskId` and `skipped`.
+- `POST /api/tasks/<id>/done` also sets `taskId` on the new record, clears `snoozedUntil`, accepts `cost`.
+- `POST /api/tasks/<id>/skip` body `{ notes? }` → `{ task, record }`; advances `nextDue` and logs a `skipped` record.
+- Snooze: `PUT /api/tasks/<id>` with `snoozedUntil`.
+- `GET /api/reminders/preview` → `{ lines }` what would be sent now. `POST /api/reminders/test` sends a test message. `POST /api/reminders/run` sends the digest now (deduplicated; `date` only honoured when `HOMELOGGER_TEST=1`).
+- Messages go to ntfy (`<server>/<topic>`, optional bearer token) and/or the webhook (JSON `{app,title,count,items,text}`).

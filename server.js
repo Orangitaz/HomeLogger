@@ -5,6 +5,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { pipeline } = require('stream/promises');
 const { Transform } = require('stream');
+const sched = require('./public/core/schedule.js');
 const core = require('./public/core/schema.js');
 const archive = require('./lib/archive');
 const { loadAndMigrate } = require('./lib/startup');
@@ -28,13 +29,14 @@ fs.mkdirSync(FILES, { recursive: true });
 fs.mkdirSync(BACKUPS, { recursive: true });
 fs.mkdirSync(QUARANTINE, { recursive: true });
 
-const EMPTY = { locations: [], areas: [], tasks: [], records: [], documents: [], facts: [], projects: [], appliances: [], belongings: [], checks: [], deleted: [], settings: { webhook: '' } };
+const EMPTY = { locations: [], areas: [], tasks: [], records: [], documents: [], facts: [], projects: [], appliances: [], belongings: [], checks: [], deleted: [], settings: { webhook: '' }, reminderLog: {} };
 const fresh = () => JSON.parse(JSON.stringify(EMPTY));
 // Make any loaded/restored data safe to use: every collection is an array of objects that have an id.
 function normalizeDb(d) {
   const out = Object.assign(fresh(), d);
   for (const c of [...COLS_ALL, 'deleted']) out[c] = Array.isArray(out[c]) ? out[c].filter(x => x && typeof x === 'object' && typeof x.id === 'string' || (c === 'deleted' && x && typeof x === 'object')) : [];
   if (!out.settings || typeof out.settings !== 'object' || Array.isArray(out.settings)) out.settings = { webhook: '' };
+  if (!out.reminderLog || typeof out.reminderLog !== 'object' || Array.isArray(out.reminderLog)) out.reminderLog = {};
   return out;
 }
 const COLS_ALL = ['locations', 'areas', 'tasks', 'records', 'documents', 'facts', 'projects', 'appliances', 'belongings', 'checks'];
@@ -125,8 +127,8 @@ const COLLECTIONS = {
   // Places in the home: building > floor > room, plus outdoor areas. Items link to them through `locationIds`.
   locations: ['parentId', 'kind', 'name', 'icon', 'notes', 'details', 'order'],
   areas: ['name', 'icon', 'color', 'notes', 'coverId', 'details', 'order'],
-  tasks: ['locationIds', 'applianceId', 'areaId', 'title', 'intervalMonths', 'nextDue', 'lastDone', 'notes'],
-  records: ['locationIds', 'applianceId', 'areaId', 'projectId', 'type', 'date', 'title', 'vendor', 'notes', 'parts', 'cost'],
+  tasks: ['locationIds', 'applianceId', 'areaId', 'title', 'intervalMonths', 'intervalDays', 'nextDue', 'lastDone', 'notes', 'priority', 'estCost', 'remindDays', 'snoozedUntil', 'vendor'],
+  records: ['locationIds', 'applianceId', 'taskId', 'skipped', 'areaId', 'projectId', 'type', 'date', 'title', 'vendor', 'notes', 'parts', 'cost'],
   documents: ['locationIds', 'areaId', 'recordId', 'projectId', 'factId', 'applianceId', 'belongingId', 'category', 'title', 'notes', 'expires', 'fileId', 'fileName', 'mime', 'size'],
   // Home info: shutoff locations, paint colors, sizes, contacts... (photos are documents with factId)
   facts: ['locationIds', 'category', 'title', 'value', 'notes'],
@@ -140,9 +142,25 @@ const COLLECTIONS = {
   checks: ['key', 'done'],
 };
 
+function publicSettings() {
+  const st = Object.assign({}, db.settings), r = st.reminders;
+  st.webhookSet = !!st.webhook; delete st.webhook;
+  if (r) { const n = r.ntfy || {}; st.reminders = Object.assign({}, r, { ntfy: { server: n.server || '', topic: n.topic || '', tokenSet: !!n.token } }); }
+  return st;
+}
+const httpUrl = v => { try { const u = new URL(String(v)); return /^https?:$/.test(u.protocol) ? u.toString().replace(/\/$/, '') : ''; } catch { return ''; } };
 function cleanSettings(body) {
   const o = {};
-  if (typeof body.webhook === 'string') o.webhook = body.webhook.slice(0, 500);
+  if (typeof body.webhook === 'string' && body.webhook) o.webhook = httpUrl(body.webhook).slice(0, 500);
+  if (body.clearWebhook) o.webhook = '';
+  if (body.reminders && typeof body.reminders === 'object') {
+    const r = body.reminders, n = r.ntfy && typeof r.ntfy === 'object' ? r.ntfy : null, cur = (db.settings.reminders && db.settings.reminders.ntfy) || {};
+    o.reminders = {
+      leadDays: Math.min(60, Math.max(0, parseInt(r.leadDays, 10) || 0)), hour: Math.min(23, Math.max(0, Number.isFinite(parseInt(r.hour, 10)) ? parseInt(r.hour, 10) : 8)),
+      ntfy: n ? { server: httpUrl(n.server) || 'https://ntfy.sh', topic: /^[A-Za-z0-9_-]{1,64}$/.test(n.topic || '') ? n.topic : '',
+        token: n.clearToken ? '' : typeof n.token === 'string' && n.token ? n.token.slice(0, 300) : cur.token || '' } : { server: '', topic: '', token: '' },
+    };
+  }
   if (body.dashboard && typeof body.dashboard === 'object') {
     const list = v => (Array.isArray(v) ? v.filter(x => typeof x === 'string' && /^[a-z]{2,20}$/.test(x)).slice(0, 30) : []);
     o.dashboard = { order: list(body.dashboard.order), hidden: list(body.dashboard.hidden) };
@@ -155,6 +173,13 @@ const CLEAN = {
   applianceId: v => (typeof v === 'string' && HEX.test(v) ? v : ''),
   state: v => (v === 'retired' ? 'retired' : 'active'),
   category: v => (core.APPLIANCE_CATEGORIES.includes(v) ? v : ''),
+  priority: v => (sched.PRIORITIES.includes(v) ? v : 'normal'),
+  intervalDays: v => { const n = parseInt(v, 10); return n > 0 && n <= 3650 ? String(n) : ''; },
+  remindDays: v => (v === '' || v == null ? '' : Math.min(90, Math.max(0, parseInt(v, 10) || 0))),
+  snoozedUntil: v => (sched.valid(v) ? v : ''),
+  estCost: v => (v === '' || v == null ? '' : Number.isFinite(+v) && +v >= 0 ? +v : ''),
+  taskId: v => (typeof v === 'string' && HEX.test(v) ? v : ''),
+  skipped: v => !!v,
   kind: v => (LOCATION_KINDS.includes(v) ? v : 'room'),
   details: v => { const o = {}; if (v && typeof v === 'object' && !Array.isArray(v)) for (const [k, x] of Object.entries(v).slice(0, 60)) if (typeof x === 'string' || typeof x === 'number') o[String(k).slice(0, 60)] = String(x).slice(0, 500); return o; },
 };
@@ -199,6 +224,8 @@ const fileExists = fid => HEX.test(fid || '') && fs.existsSync(path.join(FILES, 
 // Remove items whose parent (area, work entry, project, home-info item) no longer exists, e.g. after a sync merge.
 // Locations: keep the tree and the links tidy (no dangling ids, no loops).
 function tidyLocations() {
+  const taskIds = new Set(db.tasks.map(t => t.id));
+  for (const r of db.records) if (r.taskId && !taskIds.has(r.taskId)) { r.taskId = ''; stamp(r); }
   const apIds = new Set(db.appliances.map(a => a.id));
   for (const c of ['tasks', 'records']) for (const x of db[c]) if (x.applianceId && !apIds.has(x.applianceId)) { x.applianceId = ''; stamp(x); }
   const ids = new Set(db.locations.map(l => l.id));
@@ -441,25 +468,79 @@ function statusSummary() {
   };
 }
 
-// Daily webhook alert for due/overdue tasks and expiring documents.
-let lastAlert = '';
-async function alertCheck() {
-  const url = db.settings && db.settings.webhook;
-  const ld = n => { const d = new Date(Date.now() + n * 864e5), p = v => String(v).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }; // server's local time zone (TZ)
-  const today = ld(0);
-  if (!url || lastAlert === today) return;
-  const soon = today;
-  const in30 = ld(30);
-  const items = [];
-  for (const t of db.tasks) if (t.nextDue && t.nextDue <= soon) items.push('Due: ' + t.title + ' (' + t.nextDue + ')');
-  for (const d of db.documents) if (d.expires && d.expires <= in30) items.push('Expiring: ' + d.title + ' (' + d.expires + ')');
-  for (const x of db.appliances) if (x.warrantyEnd && x.warrantyEnd <= in30 && x.warrantyEnd >= soon) items.push('Warranty ends: ' + x.name + ' (' + x.warrantyEnd + ')');
-  if (!items.length) return;
-  lastAlert = today;
-  try {
-    await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ app: 'HomeLogger', count: items.length, items, text: items.join('\n') }) });
-  } catch (e) { lastAlert = ''; }
+// ---- Reminders: one digest per day via ntfy and/or webhook. Never logs URLs or tokens. ----
+function todayStr(off) { const d = new Date(Date.now() + (off || 0) * 864e5), p = v => String(v).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
+function remCfg() {
+  const r = db.settings.reminders || {}, n = r.ntfy || {};
+  return { leadDays: Number.isInteger(r.leadDays) ? r.leadDays : 7, hour: Number.isInteger(r.hour) ? r.hour : 8, ntfy: n.topic ? n : null, webhook: db.settings.webhook || '' };
 }
+// Returns the lines that should be sent today. With record=true, remembers them so they are not repeated.
+function buildReminders(today, record) {
+  const cfg = remCfg(), log = db.reminderLog, lines = [], keys = [];
+  const add = (key, text, repeat) => {
+    const last = log[key];
+    if (last && (!repeat || sched.diffDays(today, last) < repeat)) return;
+    lines.push(text); keys.push(key);
+  };
+  const where = t => { const ap = t.applianceId && db.appliances.find(x => x.id === t.applianceId); return ap ? ' (' + ap.name + ')' : ''; };
+  for (const t of db.tasks) {
+    const st = sched.stage(t, today, cfg.leadDays);
+    if (!st) continue;
+    const pr = t.priority === 'critical' || t.priority === 'high' ? ' [' + t.priority + ']' : '';
+    const base = t.id + ':' + t.nextDue + ':';
+    if (st === 'overdue') add(base + 'overdue', 'Overdue: ' + t.title + where(t) + ' - was due ' + t.nextDue + pr, 7);
+    else if (st === 'due') add(base + 'due', 'Due today: ' + t.title + where(t) + pr);
+    else add(base + 'soon', 'Coming up: ' + t.title + where(t) + ' - ' + t.nextDue + pr);
+  }
+  for (const d of db.documents) for (const n of [30, 7]) {
+    if (d.expires && sched.valid(d.expires) && d.expires >= today && sched.diffDays(d.expires, today) <= n) { add('doc:' + d.id + ':' + d.expires + ':' + n, 'Expiring: ' + d.title + ' - ' + d.expires); break; }
+  }
+  for (const x of db.appliances) for (const n of [30, 7]) {
+    if (x.warrantyEnd && sched.valid(x.warrantyEnd) && x.warrantyEnd >= today && sched.diffDays(x.warrantyEnd, today) <= n) { add('war:' + x.id + ':' + x.warrantyEnd + ':' + n, 'Warranty ends: ' + x.name + ' - ' + x.warrantyEnd); break; }
+  }
+  if (record) { for (const k of keys) log[k] = today; for (const k of Object.keys(log)) if (sched.diffDays(today, log[k]) > 400) delete log[k]; }
+  return { lines, keys };
+}
+async function post(url, opts) {
+  const r = await fetch(url, Object.assign({ signal: AbortSignal.timeout(10000), redirect: 'error' }, opts));
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+}
+async function sendReminder(title, text) {
+  const cfg = remCfg(); let sent = 0, failed = 0;
+  if (cfg.ntfy) {
+    try {
+      const h = { Title: title, 'Content-Type': 'text/plain; charset=utf-8' };
+      if (cfg.ntfy.token) h.Authorization = 'Bearer ' + cfg.ntfy.token;
+      await post((cfg.ntfy.server || 'https://ntfy.sh').replace(/\/$/, '') + '/' + cfg.ntfy.topic, { method: 'POST', headers: h, body: text });
+      sent++;
+    } catch (e) { failed++; console.warn('Reminder via ntfy failed: ' + e.message); }
+  }
+  if (cfg.webhook) {
+    let host = '';
+    try {
+      host = new URL(cfg.webhook).host;
+      await post(cfg.webhook, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ app: 'HomeLogger', title, count: text.split('\n').length, items: text.split('\n'), text }) });
+      sent++;
+    } catch (e) { failed++; console.warn('Reminder webhook to ' + host + ' failed: ' + e.message); }
+  }
+  return { sent, failed, configured: !!(cfg.ntfy || cfg.webhook) };
+}
+let remRunning = false;
+async function runReminders(dateOverride, force) {
+  if (remRunning) return { skipped: 'busy' };
+  remRunning = true;
+  try {
+    const cfg = remCfg(), today = dateOverride || todayStr();
+    if (!cfg.ntfy && !cfg.webhook) return { skipped: 'not configured', lines: [] };
+    if (!force && (db.reminderLog.__lastRun === today || new Date().getHours() < cfg.hour)) return { skipped: 'not time' };
+    const { lines, keys } = buildReminders(today, false);
+    if (!lines.length) { db.reminderLog.__lastRun = today; save(); return { sent: 0, lines: [] }; }
+    const r = await sendReminder('HomeLogger: ' + lines.length + (lines.length === 1 ? ' reminder' : ' reminders'), lines.join('\n'));
+    if (r.sent > 0) { for (const k of keys) db.reminderLog[k] = today; db.reminderLog.__lastRun = today; save(); audit('reminders.sent', { count: lines.length }); }
+    return Object.assign({ lines }, r);
+  } finally { remRunning = false; }
+}
+const alertCheck = () => runReminders(null, false).catch(e => console.warn('Reminder run failed: ' + e.message));
 
 const PAGE_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
 const SAFE_INLINE = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif', 'application/pdf', 'text/plain']);
@@ -509,14 +590,25 @@ const server = http.createServer(async (req, res) => {
     if (a === 'audit' && req.method === 'GET') return send(res, 200, readAudit(Math.min(1000, parseInt(url.searchParams.get('limit') || '200', 10) || 200)));
     if (a === 'backups' && req.method === 'GET') return send(res, 200, listBackups());
 
-    if (a === 'all' && req.method === 'GET') return send(res, 200, Object.assign({}, db, { deleted: undefined }));
+    if (a === 'all' && req.method === 'GET') return send(res, 200, Object.assign({}, db, { deleted: undefined, reminderLog: undefined, settings: publicSettings() }));
 
     if (a === 'settings' && req.method === 'PUT') {
       const body = JSON.parse((await readBody(req, 1e6)).toString() || '{}');
       db.settings = Object.assign({}, db.settings, cleanSettings(body));
       save();
       audit('settings.update', { keys: Object.keys(cleanSettings(body)) });
-      return send(res, 200, db.settings);
+      return send(res, 200, publicSettings());
+    }
+
+    if (a === 'reminders' && b === 'preview' && req.method === 'GET') return send(res, 200, { lines: buildReminders(todayStr(), false).lines });
+    if (a === 'reminders' && b === 'test' && req.method === 'POST') {
+      const r = await sendReminder('HomeLogger test', 'Reminders are working.');
+      audit('reminders.test', { sent: r.sent, failed: r.failed });
+      return send(res, 200, r);
+    }
+    if (a === 'reminders' && b === 'run' && req.method === 'POST') {
+      const body = JSON.parse((await readBody(req, 1e5)).toString() || '{}');
+      return send(res, 200, await runReminders(process.env.HOMELOGGER_TEST === '1' && sched.valid(body.date) ? body.date : null, true));
     }
 
     if (a === 'status' && req.method === 'GET') return send(res, 200, statusSummary());
@@ -630,6 +722,22 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
+    // Skip this occurrence: roll forward without marking it done; history keeps a "Skipped" entry.
+    if (a === 'tasks' && b && parts[2] === 'skip' && req.method === 'POST') {
+      const t = db.tasks.find(x => x.id === b);
+      if (!t) return send(res, 404, { error: 'not found' });
+      const body = JSON.parse((await readBody(req, 1e6)).toString() || '{}');
+      const from = t.nextDue || todayStr();
+      t.nextDue = sched.advance(t, from) || '';
+      t.snoozedUntil = '';
+      t.updatedAt = now(); stamp(t);
+      const created = now();
+      const rec = { id: id(), createdAt: created, updatedAt: created, applianceId: t.applianceId || '', taskId: t.id, skipped: true, areaId: t.areaId, type: 'maintenance', date: todayStr(), title: 'Skipped: ' + t.title, vendor: '', notes: String(body.notes || '').slice(0, 500), parts: '', locationIds: (t.locationIds || []).slice() };
+      db.records.push(stamp(rec));
+      save();
+      return send(res, 200, { task: t, record: rec });
+    }
+
     // Mark a task done: sets lastDone, rolls nextDue forward, optionally logs a record.
     if (a === 'tasks' && b && parts[2] === 'done' && req.method === 'POST') {
       const t = db.tasks.find(x => x.id === b);
@@ -637,13 +745,14 @@ const server = http.createServer(async (req, res) => {
       const body = JSON.parse((await readBody(req, 1e6)).toString() || '{}');
       const date = body.date || new Date().toISOString().slice(0, 10);
       t.lastDone = date;
-      t.nextDue = t.intervalMonths ? addMonths(date, parseInt(t.intervalMonths, 10)) : '';
+      t.nextDue = sched.advance(t, date);
+      t.snoozedUntil = '';
       t.updatedAt = now();
       stamp(t);
       let rec = null;
       if (body.log !== false) {
         const created = now();
-        rec = { id: id(), createdAt: created, updatedAt: created, applianceId: t.applianceId || '', areaId: t.areaId, type: 'maintenance', date, title: t.title, vendor: body.vendor || '', notes: body.notes || '', parts: '', locationIds: (t.locationIds || []).slice() };
+        rec = { id: id(), createdAt: created, updatedAt: created, applianceId: t.applianceId || '', taskId: t.id, areaId: t.areaId, type: 'maintenance', date, title: t.title, vendor: body.vendor || t.vendor || '', notes: body.notes || '', parts: '', cost: body.cost != null && body.cost !== '' && +body.cost >= 0 ? +body.cost : '', locationIds: (t.locationIds || []).slice() };
         db.records.push(stamp(rec));
       }
       save();
@@ -671,7 +780,7 @@ async function init() {
   setInterval(scheduledBackups, 6 * 3600 * 1000).unref();
   setTimeout(housekeeping, 5 * 60 * 1000).unref();
   setInterval(housekeeping, 24 * 3600 * 1000).unref();
-  setInterval(alertCheck, 3600 * 1000).unref();
+  setInterval(alertCheck, 15 * 60 * 1000).unref();
   setTimeout(alertCheck, 10000).unref();
   server.listen(PORT, () => {
     console.log('HomeLogger ' + VERSION + ' listening on ' + PORT + ', data in ' + DATA);

@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.2.0
+**Maintenance** becomes its own section.
+- **Maintenance screen:** overdue / due in 14 days / estimated cost (next 90 days) / maintenance spend this year; filters (Needs attention, Upcoming, All, Snoozed), priority filter, and grouping by date (months), place, or appliance/system.
+- **Task page** (tap any task): schedule, priority, estimated cost, vendor, links to its appliance/place, and the full completion history with count, total and average cost. Actions: Done, Skip this time, Snooze, Edit.
+- **Richer tasks:** priority (low/normal/high/critical), custom repeat in days or weeks, estimated cost, per-task reminder lead time, usual vendor. Marking done can record the actual cost. Completions always add a new history entry linked to the task; nothing is overwritten. "Skip this time" moves the date forward and notes "Skipped" in the history without counting as done. Snoozing quiets a task without changing its due date.
+- **Reminders (server):** one digest a day via **ntfy** and/or a **webhook** with coming-up, due-today and overdue tasks (overdue repeats weekly), plus documents and warranties ending in 30 and 7 days. Settings → Reminders has lead time, send hour, Send test and Preview. Secrets (ntfy token, webhook URL) are stored on the server, never sent back to the browser and never written to logs. The old webhook setting keeps working.
+- The Dashboard and attention list respect snooze and put higher priorities first.
+- Phone app: all of the above works offline; notifications on the phone itself arrive in a later release.
 ## 2.1.2
 - "Equipment" is now **Appliances & Systems** everywhere (menu, page titles, breadcrumbs, Add sheet, search, dashboard, places). Links, QR labels and data are unchanged.
 

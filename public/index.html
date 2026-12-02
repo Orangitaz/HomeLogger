@@ -172,12 +172,14 @@ main .fab{display:none!important}
 <button class="fab" id="fabGlobal" aria-label="Add">+</button>
 
 <script src="core/schema.js"></script>
+<script src="core/schedule.js"></script>
 <script src="features.js"></script>
 <script src="features2.js"></script>
 <script src="locations.js"></script>
 <script src="dashboard.js"></script>
 <script src="vendor/qrcode.js"></script>
 <script src="equipment.js"></script>
+<script src="maintenance.js"></script>
 <script src="add.js"></script>
 <script>
 'use strict';
@@ -225,8 +227,8 @@ const rid = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), b => b.t
 const LKEYS = {
   locations: ['parentId', 'kind', 'name', 'icon', 'notes', 'details', 'order'],
   areas: ['name', 'icon', 'color', 'notes', 'coverId', 'details', 'order'],
-  tasks: ['locationIds', 'applianceId', 'areaId', 'title', 'intervalMonths', 'nextDue', 'lastDone', 'notes'],
-  records: ['locationIds', 'applianceId', 'areaId', 'projectId', 'type', 'date', 'title', 'vendor', 'notes', 'parts', 'cost'],
+  tasks: ['locationIds', 'applianceId', 'areaId', 'title', 'intervalMonths', 'intervalDays', 'nextDue', 'lastDone', 'notes', 'priority', 'estCost', 'remindDays', 'snoozedUntil', 'vendor'],
+  records: ['locationIds', 'applianceId', 'taskId', 'skipped', 'areaId', 'projectId', 'type', 'date', 'title', 'vendor', 'notes', 'parts', 'cost'],
   documents: ['locationIds', 'areaId', 'recordId', 'projectId', 'factId', 'applianceId', 'belongingId', 'category', 'title', 'notes', 'expires', 'fileId', 'fileName', 'mime', 'size'],
   facts: ['locationIds', 'category', 'title', 'value', 'notes'],
   projects: ['locationIds', 'areaId', 'title', 'status', 'notes', 'startDate', 'endDate', 'budget', 'checklist'],
@@ -285,6 +287,13 @@ async function localApi(method, url, body, raw) {
     parentId: v => (typeof v === 'string' && HEXID.test(v) ? v : ''),
     applianceId: v => (typeof v === 'string' && HEXID.test(v) ? v : ''),
     state: v => (v === 'retired' ? 'retired' : 'active'),
+    priority: v => (HLSchedule.PRIORITIES.includes(v) ? v : 'normal'),
+    intervalDays: v => { const n = parseInt(v, 10); return n > 0 && n <= 3650 ? String(n) : ''; },
+    remindDays: v => (v === '' || v == null ? '' : Math.min(90, Math.max(0, parseInt(v, 10) || 0))),
+    snoozedUntil: v => (HLSchedule.valid(v) ? v : ''),
+    estCost: v => (v === '' || v == null ? '' : Number.isFinite(+v) && +v >= 0 ? +v : ''),
+    taskId: v => (typeof v === 'string' && HEXID.test(v) ? v : ''),
+    skipped: v => !!v,
     category: v => (HLCore.APPLIANCE_CATEGORIES.includes(v) ? v : ''),
     kind: v => (HLCore.LOCATION_KINDS.includes(v) ? v : 'room'),
     details: v => { const o = {}; if (v && typeof v === 'object' && !Array.isArray(v)) for (const [k, x] of Object.entries(v).slice(0, 60)) if (typeof x === 'string' || typeof x === 'number') o[String(k).slice(0, 60)] = String(x).slice(0, 500); return o; },
@@ -307,8 +316,13 @@ async function localApi(method, url, body, raw) {
     if (!item) throw new Error('not found');
     if (a === 'tasks' && c === 'done' && method === 'POST') {
       const date = (body && body.date) || today();
-      item.lastDone = date; item.nextDue = item.intervalMonths ? addMonths(date, parseInt(item.intervalMonths, 10)) : ''; item.updatedAt = now();
-      const rec = { id: rid(), createdAt: item.updatedAt, updatedAt: item.updatedAt, areaId: item.areaId, type: 'maintenance', applianceId: item.applianceId || '', date, title: item.title, locationIds: (item.locationIds || []).slice(), vendor: (body && body.vendor) || '', notes: (body && body.notes) || '', parts: '' };
+      item.lastDone = date; item.nextDue = HLSchedule.advance(item, date); item.snoozedUntil = ''; item.updatedAt = now();
+      const rec = { id: rid(), createdAt: item.updatedAt, updatedAt: item.updatedAt, areaId: item.areaId, type: 'maintenance', applianceId: item.applianceId || '', taskId: item.id, date, title: item.title, locationIds: (item.locationIds || []).slice(), vendor: (body && body.vendor) || item.vendor || '', notes: (body && body.notes) || '', parts: '', cost: body && body.cost !== undefined && body.cost !== '' && +body.cost >= 0 ? +body.cost : '' };
+      LDB.records.push(rec); await lsave(); return { task: item, record: rec };
+    }
+    if (a === 'tasks' && c === 'skip' && method === 'POST') {
+      item.nextDue = HLSchedule.advance(item, item.nextDue || today()) || ''; item.snoozedUntil = ''; item.updatedAt = now();
+      const rec = { id: rid(), createdAt: item.updatedAt, updatedAt: item.updatedAt, areaId: item.areaId, type: 'maintenance', applianceId: item.applianceId || '', taskId: item.id, skipped: true, date: today(), title: 'Skipped: ' + item.title, locationIds: (item.locationIds || []).slice(), vendor: '', notes: String((body && body.notes) || '').slice(0, 500), parts: '' };
       LDB.records.push(rec); await lsave(); return { task: item, record: rec };
     }
     if (method === 'PUT') {
@@ -632,19 +646,28 @@ function areaForm(a) {
 
 function taskForm(areaId, t) {
   t = t || {};
+  const custom = !!t.intervalDays;
   sheet(`<h3>${t.id ? 'Edit task' : 'New maintenance task'}</h3>
     <label>Task</label><input name="title" value="${esc(t.title)}" placeholder="e.g. Replace furnace filter">
-    <label>Repeats</label><select name="interval">${INTERVALS.map(([v, l]) => '<option value="' + v + '"' + (String(t.intervalMonths || '') === v ? ' selected' : '') + '>' + l + '</option>').join('')}</select>
+    <label>Repeats</label><select name="interval">${INTERVALS.map(([v, l]) => '<option value="' + v + '"' + (!custom && String(t.intervalMonths || '') === v ? ' selected' : '') + '>' + l + '</option>').join('')}<option value="custom"${custom ? ' selected' : ''}>Custom (days or weeks)…</option></select>
+    <div id="customRow" style="${custom ? '' : 'display:none'}"><label>Every (days)</label><input name="intervalDays" type="number" min="1" max="3650" inputmode="numeric" value="${esc(t.intervalDays || '')}" placeholder="e.g. 14 for every 2 weeks"></div>
     <label>Next due</label><input type="date" name="due" value="${esc(t.nextDue || '')}">
+    <div class="two"><div style="flex:1"><label>Priority</label><select name="priority">${HLSchedule.PRIORITIES.map(p => '<option value="' + p + '"' + ((t.priority || 'normal') === p ? ' selected' : '') + '>' + p[0].toUpperCase() + p.slice(1) + '</option>').join('')}</select></div>
+    <div style="flex:1"><label>Estimated cost</label><input name="estCost" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(t.estCost === undefined ? '' : t.estCost)}"></div></div>
+    <label>Remind me this many days ahead (blank = default)</label><input name="remindDays" type="number" min="0" max="90" inputmode="numeric" value="${esc(t.remindDays === undefined ? '' : t.remindDays)}">
+    <label>Usual vendor / who does it</label><input name="vendor" value="${esc(t.vendor || '')}">
     <label>Notes</label><textarea name="notes">${esc(t.notes)}</textarea>
     ${t.id ? locLine('tasks', t) : ''}
     <div class="actions">${t.id ? '<button class="btn bad" id="del">Delete</button>' : ''}<button class="btn sec" id="cancel">Cancel</button><button class="btn" id="ok">Save</button></div>`,
   el => {
     el.querySelector('#cancel').onclick = el.close;
-    if (t.id) el.querySelector('#del').onclick = async () => { const copy = { ...t }; await api('DELETE', '/api/tasks/' + t.id); el.close(); await load(); render(); toast('Task deleted', async () => { await api('POST', '/api/tasks', copy); await load(); render(); }); };
+    el.querySelector('[name=interval]').onchange = e => { el.querySelector('#customRow').style.display = e.target.value === 'custom' ? '' : 'none'; };
+    if (t.id) el.querySelector('#del').onclick = async () => { const copy = { ...t }; await api('DELETE', '/api/tasks/' + t.id); el.close(); await load(); if (view.name === 'task') go({ name: 'maintenance' }); else render(); toast('Task deleted', async () => { await api('POST', '/api/tasks', copy); await load(); render(); }); };
     el.querySelector('#ok').onclick = async () => {
       const title = val(el, 'title'); if (!title) return toast('Give it a name');
-      const body = { areaId, title, intervalMonths: val(el, 'interval'), nextDue: val(el, 'due'), notes: val(el, 'notes') };
+      const iv = val(el, 'interval'), isCustom = iv === 'custom';
+      if (isCustom && !(parseInt(val(el, 'intervalDays'), 10) > 0)) return toast('Enter how many days between repeats');
+      const body = { areaId, title, intervalMonths: isCustom ? '' : iv, intervalDays: isCustom ? val(el, 'intervalDays') : '', nextDue: val(el, 'due'), notes: val(el, 'notes'), priority: val(el, 'priority'), estCost: val(el, 'estCost'), remindDays: val(el, 'remindDays'), vendor: val(el, 'vendor') };
       if (t.id) await api('PUT', '/api/tasks/' + t.id, body); else await api('POST', '/api/tasks', body);
       el.close(); await load(); render();
     };
@@ -655,13 +678,14 @@ function doneForm(t) {
   sheet(`<h3>Mark done: ${esc(t.title)}</h3>
     <label>Date done</label><input type="date" name="date" value="${today()}">
     <label>Who did it / vendor (optional)</label><input name="vendor">
+    <label>Cost (optional)</label><input name="cost" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(t.estCost === undefined ? '' : t.estCost)}">
     <label>Notes (optional)</label><textarea name="notes"></textarea>
-    <p class="small">${t.intervalMonths ? 'The next reminder is set automatically.' : 'This is a one-time task, so it will have no further reminder.'} A history entry is added.</p>
+    <p class="small">${t.intervalMonths || t.intervalDays ? 'The next reminder is set automatically.' : 'This is a one-time task, so it will have no further reminder.'} A history entry is added.</p>
     <div class="actions"><button class="btn sec" id="cancel">Cancel</button><button class="btn" id="ok">Done</button></div>`,
   el => {
     el.querySelector('#cancel').onclick = el.close;
     el.querySelector('#ok').onclick = async () => {
-      await api('POST', '/api/tasks/' + t.id + '/done', { date: val(el, 'date') || today(), vendor: val(el, 'vendor'), notes: val(el, 'notes') });
+      await api('POST', '/api/tasks/' + t.id + '/done', { date: val(el, 'date') || today(), vendor: val(el, 'vendor'), cost: val(el, 'cost'), notes: val(el, 'notes') });
       el.close(); await load(); render(); toast('Logged');
     };
   });
@@ -768,17 +792,18 @@ function infoForm(a) {
 // ---------- Views ----------
 function attention() {
   const items = [];
-  for (const t of S.tasks) { if (!t.nextDue) continue; const n = days(t.nextDue); if (n <= 14) items.push({ kind: 'task', n, t, area: areaOf(t.areaId) }); }
+  for (const t of S.tasks) { if (!t.nextDue || (t.snoozedUntil && t.snoozedUntil > today())) continue; const n = days(t.nextDue); if (n <= 14) items.push({ kind: 'task', n, t, area: areaOf(t.areaId) }); }
   for (const d of S.documents) { if (!d.expires) continue; const n = days(d.expires); if (n <= 45) items.push({ kind: 'doc', n, d, area: areaOf(d.areaId) }); }
   for (const x of S.appliances || []) { if (!x.warrantyEnd) continue; const n = days(x.warrantyEnd); if (n >= 0 && n <= 45) items.push({ kind: 'warranty', n, x }); }
-  return items.sort((a, b) => a.n - b.n);
+  const pr = i => (i.kind === 'task' ? HLSchedule.PRIORITIES.indexOf(i.t.priority || 'normal') : 1);
+  return items.sort((a, b) => a.n - b.n || pr(b) - pr(a));
 }
 
 function taskRow(t, showArea) {
   const di = dueInfo(t.nextDue), a = areaOf(t.areaId);
   return `<div class="row" data-task="${t.id}"><div class="grow"><div class="t">${esc(t.title)}</div>
-    <div class="s">${showArea && a ? esc(a.icon + ' ' + a.name) + ' · ' : ''}${t.intervalMonths ? 'every ' + (t.intervalMonths % 12 === 0 ? (t.intervalMonths / 12) + 'y' : t.intervalMonths + 'mo') : 'one-time'}${t.lastDone ? ' · last ' + fmt(t.lastDone) : ''}</div></div>
-    <span class="pill ${di.cls}">${esc(di.txt)}</span><button class="btn sm" data-done="${t.id}">Done</button></div>`;
+    <div class="s">${showArea && a ? esc(a.icon + ' ' + a.name) + ' · ' : ''}${HLSchedule.intervalLabel(t)}${t.lastDone ? ' · last ' + fmt(t.lastDone) : ''}${t.snoozedUntil && t.snoozedUntil > today() ? ' · snoozed to ' + fmt(t.snoozedUntil) : ''}</div></div>
+    ${t.priority === 'high' || t.priority === 'critical' ? '<span class="pill ' + (t.priority === 'critical' ? 'bad' : 'warn') + '">' + t.priority + '</span>' : ''}<span class="pill ${di.cls}">${esc(di.txt)}</span><button class="btn sm" data-done="${t.id}">Done</button></div>`;
 }
 
 function renderHome() {
@@ -910,26 +935,26 @@ function renderSettings() {
     <label>Password (only if you set one on the server)</label><input id="syPw" type="password" value="${esc((syncCfg() || {}).password || '')}">
     <div class="actions"><button class="btn" id="syGo">${syncCfg() ? 'Save & sync now' : 'Connect & sync'}</button>${syncCfg() ? '<button class="btn sec" id="syOff">Turn off</button>' : ''}</div>
     <p class="small" id="syncStatus" style="margin-bottom:0">${esc(syncText())}</p></div>`;
-  const alerts = LOCAL ? '' : `<h2>Alerts</h2><div class="card"><p class="small" style="margin-top:0">Optional webhook (Home Assistant, ntfy, etc.). Receives a daily POST when tasks are due or documents expire within 30 days.</p>
-    <input id="hook" placeholder="https://…" value="${esc(S.settings.webhook || '')}"><div class="actions"><button class="btn" id="saveHook">Save</button></div></div>`;
+  const alerts = remindersCard();
   return upd + sync + backup + alerts + `<h2>Appearance</h2><div class="card"><select id="theme"><option value="dark">Dark</option><option value="light">Light</option><option value="system">Match my device</option></select></div>
     <h2>About</h2><div class="small" id="ver">HomeLogger ${LOCAL ? esc(APP_VERSION) : ''}</div>`;
 }
 
 // Sections of the app. Maintenance, Expenses and Contacts join this list in later releases, when they have real screens.
 const SECTIONS = [
-  { v: 'home', i: '📊', t: 'Dashboard' }, { v: 'myhome', i: '🏡', t: 'My Home' }, { v: 'appliances', i: '🔌', t: 'Appliances & Systems' },
+  { v: 'home', i: '📊', t: 'Dashboard' }, { v: 'myhome', i: '🏡', t: 'My Home' }, { v: 'maintenance', i: '🔧', t: 'Maintenance' }, { v: 'appliances', i: '🔌', t: 'Appliances & Systems' },
   { v: 'projects', i: '🏗️', t: 'Projects' }, { v: 'belongings', i: '🛋️', t: 'Inventory' }, { v: 'docs', i: '📁', t: 'Documents' },
   { v: 'report', i: '📄', t: 'Reports' }, { v: 'settings', i: '⚙️', t: 'Settings' },
 ];
 const ROOTS = [...SECTIONS.map(x => x.v), 'search'];
-const SECTION_OF = { equipment: 'appliances', labels: 'appliances', location: 'myhome', area: 'myhome', info: 'myhome', project: 'projects', warranties: 'appliances', season: 'home', search: 'home' };
-const TITLES = { equipment: 'Appliance or system', labels: 'Labels', location: 'Place', home: 'Dashboard', myhome: 'My Home', docs: 'Documents', search: 'Search', settings: 'Settings', info: 'Home info', projects: 'Projects', report: 'Reports', appliances: 'Appliances & Systems', warranties: 'Warranties', belongings: 'Inventory', season: 'This season' };
+const SECTION_OF = { task: 'maintenance', equipment: 'appliances', labels: 'appliances', location: 'myhome', area: 'myhome', info: 'myhome', project: 'projects', warranties: 'appliances', season: 'home', search: 'home' };
+const TITLES = { task: 'Task', maintenance: 'Maintenance', equipment: 'Appliance or system', labels: 'Labels', location: 'Place', home: 'Dashboard', myhome: 'My Home', docs: 'Documents', search: 'Search', settings: 'Settings', info: 'Home info', projects: 'Projects', report: 'Reports', appliances: 'Appliances & Systems', warranties: 'Warranties', belongings: 'Inventory', season: 'This season' };
 const sectionOf = n => SECTION_OF[n] || n;
 function viewTitle(v) {
   if (v.name === 'area') return (areaOf(v.id) || {}).name || 'Area';
   if (v.name === 'location') return (locOf(v.id) || {}).name || 'Place';
   if (v.name === 'equipment') return (S.appliances.find(x => x.id === v.id) || {}).name || 'Equipment';
+  if (v.name === 'task') return (S.tasks.find(x => x.id === v.id) || {}).title || 'Task';
   if (v.name === 'project') return (S.projects.find(p => p.id === v.id) || {}).title || 'Project';
   return TITLES[v.name] || 'HomeLogger';
 }
@@ -964,7 +989,7 @@ function parseHash() {
   if (!m) return { name: 'home' };
   const name = m[1];
   if (!(name in TITLES) && name !== 'area' && name !== 'project') return { name: 'home' };
-  if ((name === 'area' || name === 'project' || name === 'location' || name === 'equipment') && !m[2]) return { name: 'home' };
+  if ((name === 'area' || name === 'project' || name === 'location' || name === 'equipment' || name === 'task') && !m[2]) return { name: 'home' };
   return m[2] ? { name, id: m[2] } : { name };
 }
 let depth = 0, popping = false;
@@ -987,7 +1012,7 @@ function render() {
   $('#title').textContent = viewTitle(view);
   const app = $('#app');
   const scroll = window.scrollY;
-  app.innerHTML = { home: renderDashboard, myhome: renderMyHome, location: renderLocation, equipment: renderEquipment, labels: renderLabels, area: renderArea, docs: renderDocs, search: renderSearch, settings: renderSettings, info: renderInfo, projects: renderProjects, project: renderProject, report: renderReport, appliances: renderAppliances, warranties: renderWarranties, belongings: renderBelongings, season: renderSeason }[view.name]();
+  app.innerHTML = { home: renderDashboard, myhome: renderMyHome, location: renderLocation, equipment: renderEquipment, maintenance: renderMaintenance, task: renderTask, labels: renderLabels, area: renderArea, docs: renderDocs, search: renderSearch, settings: renderSettings, info: renderInfo, projects: renderProjects, project: renderProject, report: renderReport, appliances: renderAppliances, warranties: renderWarranties, belongings: renderBelongings, season: renderSeason }[view.name]();
   if (view.name === 'search') { runSearch(view.q || ''); $('#q').oninput = e => { view.q = e.target.value; runSearch(view.q); }; $('#q').focus(); }
   if (view.name === 'settings') mountSettings();
   window.scrollTo(0, scroll);
@@ -999,7 +1024,7 @@ function mountSettings() {
   if (!LOCAL) fetch('/api/version').then(r => r.json()).then(v => { $('#ver').textContent = 'HomeLogger ' + v.version; });
   const th = $('#theme'); th.value = localStorage.getItem('hl-theme') || 'dark';
   th.onchange = () => { localStorage.setItem('hl-theme', th.value); applyTheme(); };
-  const hb = $('#saveHook'); if (hb) hb.onclick = async () => { await api('PUT', '/api/settings', { webhook: $('#hook').value.trim() }); await load(); toast('Saved'); };
+  if (typeof mountReminders === 'function') mountReminders();
   const sg = $('#syGo'); if (sg) sg.onclick = async () => {
     let url = $('#syUrl').value.trim(); if (!url) return toast('Enter the server address');
     if (!/^https?:\/\//i.test(url)) url = 'http://' + url;
@@ -1038,7 +1063,7 @@ document.addEventListener('click', async e => {
     return bridgeSend(fid, d.fileName || 'file', d.mime || 'application/octet-stream', fl.hasAttribute('download') ? 'download' : 'open');
   }
   if ((el = q('[data-done]'))) { e.stopPropagation(); return doneForm(S.tasks.find(x => x.id === el.dataset.done)); }
-  if ((el = q('[data-task]'))) { const task = S.tasks.find(x => x.id === el.dataset.task); return taskForm(task.areaId, task); }
+  if ((el = q('[data-task]'))) { if (!S.tasks.some(x => x.id === el.dataset.task)) return; return go({ name: 'task', id: el.dataset.task }); }
   if ((el = q('[data-rec]'))) { const r = S.records.find(x => x.id === el.dataset.rec); return recordView(r); }
   if ((el = q('[data-doc]'))) return docView(S.documents.find(x => x.id === el.dataset.doc));
   if ((el = q('[data-area]'))) return go({ name: 'area', id: el.dataset.area, tab: 'dash' });

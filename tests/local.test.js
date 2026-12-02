@@ -56,6 +56,19 @@ describe('phone (local) mode', () => {
     assert.equal(all.tasks.find(x => x.id === t.id).applianceId, ''); assert.ok(all.records.some(r => r.id === done.record.id));
   });
 
+  test('maintenance on the phone: priority, custom repeat, done with cost, skip, snooze, history linked to the task', async () => {
+    const t = await call('POST', '/api/tasks', { title: 'Phone filter', intervalDays: '14', nextDue: '2026-03-01', priority: 'high', estCost: '9', snoozedUntil: 'nope' });
+    assert.deepEqual([t.priority, t.intervalDays, t.estCost, t.snoozedUntil], ['high', '14', 9, '']);
+    const d = await call('POST', '/api/tasks/' + t.id + '/done', { date: '2026-03-01', cost: 5 });
+    assert.equal(d.task.nextDue, '2026-03-15'); assert.equal(d.record.taskId, t.id); assert.equal(d.record.cost, 5);
+    const k = await call('POST', '/api/tasks/' + t.id + '/skip', {});
+    assert.equal(k.task.nextDue, '2026-03-29'); assert.equal(k.record.skipped, true);
+    assert.equal((await call('GET', '/api/all')).records.filter(r => r.taskId === t.id).length, 2);
+    await page.evaluate(() => { go({ name: 'maintenance' }); });
+    await page.waitForSelector('#mStats');
+    assert.deepEqual(errors, []);
+  });
+
   test('old phone data (before places) upgrades on open: nothing lost, old copy kept', async () => {
     await page.evaluate(() => idb.put('kv', 'db', { areas: [{ id: 'aaaaaaaaaaaa', name: 'Kitchen', createdAt: 'x', updatedAt: 'x' }], tasks: [{ id: 'bbbbbbbbbbbb', areaId: 'aaaaaaaaaaaa', title: 'Filter' }],
       records: [{ id: 'cccccccccccc', title: 'Fixed', date: '2024-01-01', cost: 5 }], documents: [], facts: [], projects: [], appliances: [{ id: 'dddddddddddd', name: 'Fridge' }], belongings: [], checks: [], deleted: [], settings: { webhook: '' } }));
