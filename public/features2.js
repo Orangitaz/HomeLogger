@@ -110,6 +110,7 @@ function applianceForm(x, preset) {
     <div class="chips" id="wq"><span class="chip" data-y="1">+1 yr</span><span class="chip" data-y="2">+2 yr</span><span class="chip" data-y="5">+5 yr</span><span class="chip" data-y="10">+10 yr</span></div>
     <label>Price (optional)</label><input name="price" inputmode="decimal" value="${x.price ? esc(x.price) : ''}" placeholder="0.00">
     <label>Bought from</label><input name="store" value="${esc(x.store)}">
+    ${contactPick(x.contactId, 'Service contact (who repairs it)')}
     <label>Area</label><select name="area">${areaOpts}</select>
     <label>Notes</label><textarea name="notes">${esc(x.notes)}</textarea>
     <div class="actions">${x.id ? '<button class="btn bad" id="del">Delete</button>' : ''}<button class="btn sec" id="cancel">Cancel</button><button class="btn" id="ok">Save</button></div>`,
@@ -138,7 +139,7 @@ function applianceForm(x, preset) {
     if (x.id) el.querySelector('#del').onclick = async () => { if (!confirm('Delete this appliance and its photos?')) return; await api('DELETE', '/api/appliances/' + x.id); el.close(); await load(); render(); toast('Deleted'); };
     el.querySelector('#ok').onclick = async () => {
       const name = val(el, 'name'); if (!name) return toast('Name the appliance');
-      const body = { name, category: val(el, 'category') || guessCategory(name), brand: val(el, 'brand'), model: val(el, 'model'), serial: val(el, 'serial'), purchaseDate: val(el, 'purchaseDate'), warrantyEnd: val(el, 'warrantyEnd'), price: val(el, 'price') ? num(val(el, 'price')) : '', store: val(el, 'store'), areaId: val(el, 'area'), notes: val(el, 'notes') };
+      const body = { name, category: val(el, 'category') || guessCategory(name), brand: val(el, 'brand'), model: val(el, 'model'), serial: val(el, 'serial'), purchaseDate: val(el, 'purchaseDate'), warrantyEnd: val(el, 'warrantyEnd'), price: val(el, 'price') ? num(val(el, 'price')) : '', store: val(el, 'store'), contactId: val(el, 'contactId'), areaId: val(el, 'area'), notes: val(el, 'notes') };
       const rec = x.id ? await api('PUT', '/api/appliances/' + x.id, body) : await api('POST', '/api/appliances', body);
       const fi = f('file');
       if (fi) { el.querySelector('#ok').disabled = true; for (const file of fi.files) await uploadDoc(file, { applianceId: rec.id, areaId: '', category: 'Photo', title: 'Nameplate' + (fi.files.length > 1 ? ' ' + file.name : '') }); }

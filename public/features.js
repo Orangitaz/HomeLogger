@@ -82,25 +82,40 @@ const factPhotos = f => S.documents.filter(d => d.factId === f.id);
 
 function factRow(f) {
   const n = factPhotos(f).length;
-  return `<div class="row" data-fact="${f.id}"><div class="thumb">${factIcon(f.category)}</div><div class="grow"><div class="t">${esc(f.title)}</div><div class="s">${esc(f.value || f.notes || '')}</div></div>${n ? '<span class="pill">📷 ' + n + '</span>' : ''}</div>`;
+  return `<div class="row" data-fact="${f.id}"><div class="thumb">${factIcon(f.category)}</div><div class="grow"><div class="t">${esc(f.title)}</div><div class="s">${f.category === 'Codes & access' ? '•••••• tap to show' : esc(f.value || f.notes || '')}</div></div>${n ? '<span class="pill">📷 ' + n + '</span>' : ''}</div>`;
+}
+// People worth having on the one-page sheet: favorites, plus anyone in an emergency-type trade.
+const keyContacts = () => S.contacts.filter(c => c.favorite || ['Emergency', 'Utility', 'Insurance'].includes(c.trade)).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+function infoSheetHtml(facts) {
+  const cats = FACT_CATS.filter(([c]) => c !== 'Codes & access' && c !== 'Contacts'), kc = keyContacts();
+  let h = '<div class="rep infoprint"><h1>Home info</h1><p class="small">Printed ' + esc(fmt(today())) + '. Codes and passwords are left off this sheet on purpose.</p>';
+  for (const [cat] of cats) {
+    const list = facts.filter(f => (FACT_CATS.some(c => c[0] === f.category) ? f.category : 'Other') === cat); if (!list.length) continue;
+    h += '<h2>' + esc(cat) + '</h2><table>' + list.map(f => `<tr><td><b>${esc(f.title)}</b></td><td>${esc(f.value || '')}${f.notes ? '<br>' + esc(f.notes) : ''}</td></tr>`).join('') + '</table>';
+  }
+  if (kc.length) h += '<h2>Who to call</h2><table>' + kc.map(c => `<tr><td><b>${esc(conLabel(c))}</b></td><td>${esc(c.trade || '')}</td><td>${esc(c.phone || '')}</td></tr>`).join('') + '</table>';
+  return h + '</div>';
 }
 function renderInfo() {
-  const facts = S.facts.slice().sort((a, b) => String(a.title).localeCompare(String(b.title)));
-  if (!facts.length) return `<div class="empty"><div class="big">🆘</div><p>Keep the things you need in a hurry in one place:<br>where the water, gas and power shut off (with photos), paint colors, filter sizes, who to call.</p><button class="btn" id="fabFact2">Add your first item</button></div><button class="fab" id="fabFact">+</button>`;
+  const facts = S.facts.filter(f => !f.contactId).sort((a, b) => String(a.title).localeCompare(String(b.title)));
+  const kc = keyContacts();
+  if (!facts.length && !kc.length) return `<div class="empty"><div class="big">🆘</div><p>Keep the things you need in a hurry in one place:<br>where the water, gas and power shut off (with photos), paint colors, filter sizes, who to call.</p><button class="btn" id="fabFact2">Add your first item</button></div><button class="fab" id="fabFact">+</button>`;
   let h = '';
   for (const [cat, ic] of FACT_CATS) {
     const list = facts.filter(f => (FACT_CATS.some(c => c[0] === f.category) ? f.category : 'Other') === cat); if (!list.length) continue;
     h += cat === 'Shutoffs' ? `<div class="banner bad" style="margin-top:6px"><b>${ic} In an emergency</b></div>` : `<h2>${ic} ${esc(cat)}</h2>`;
     h += list.map(factRow).join('');
   }
-  return h + '<button class="fab" id="fabFact">+</button>';
+  if (kc.length) h += '<h2>⭐ Who to call</h2>' + kc.map(conRow).join('');
+  h = '<div class="noprint" id="infoMain">' + h + '</div>';
+  return h + infoSheetHtml(facts) + '<div class="actions noprint"><button class="btn sec" id="infoPrint">🖨️ Print info sheet</button></div><button class="fab" id="fabFact">+</button>';
 }
 
 function factForm(f) {
   f = f || {};
   let cat = f.category || 'Shutoffs';
   sheet(`<h3>${f.id ? 'Edit item' : 'Add to home info'}</h3>
-    <label>Category</label><div class="chips" id="fcats">${FACT_CATS.map(([c, i]) => `<span class="chip${c === cat ? ' on' : ''}" data-c="${esc(c)}">${i} ${esc(c)}</span>`).join('')}</div>
+    <label>Category</label><div class="chips" id="fcats">${FACT_CATS.filter(([c]) => c !== 'Contacts' || f.category === 'Contacts').map(([c, i]) => `<span class="chip${c === cat ? ' on' : ''}" data-c="${esc(c)}">${i} ${esc(c)}</span>`).join('')}</div>
     <label>What is it</label><input name="title" value="${esc(f.title)}" placeholder="e.g. Main water shutoff"><div class="chips" id="fq"></div>
     <label>Where / details</label><input name="value" value="${esc(f.value)}" placeholder="e.g. Basement, behind the furnace, blue handle">
     <label>Notes</label><textarea name="notes">${esc(f.notes)}</textarea>
@@ -202,6 +217,7 @@ function projectForm(p) {
     <label>Start date</label><input type="date" name="start" value="${esc(p.startDate || '')}">
     <label>Finish date</label><input type="date" name="end" value="${esc(p.endDate || '')}">
     <label>Budget (optional)</label><input name="budget" inputmode="decimal" value="${p.budget ? esc(p.budget) : ''}" placeholder="0.00">
+    ${contactPick(p.contactId, 'Contractor (optional)')}
     <label>Planned cost by type (optional)</label><div class="two" style="gap:8px">${Object.entries(REC_TYPES).map(([k, l]) => `<div style="flex:1;min-width:120px"><div class="small">${esc(l)}</div><input name="bl_${k}" inputmode="decimal" placeholder="0.00" value="${esc(((p.budgetLines || []).find(x => x.type === k) || {}).amount || '')}"></div>`).join('')}</div>
     <div class="small">If you fill these in they add up to the budget. Otherwise use the total above.</div>
     <label>Steps (one per line)</label><textarea name="steps" placeholder="Get quotes&#10;Order materials&#10;Demo&#10;Install">${esc((p.checklist || []).map(x => x.t).join('\n'))}</textarea>
@@ -214,7 +230,7 @@ function projectForm(p) {
       const title = val(el, 'title'); if (!title) return toast('Name the project');
       const old = new Map((p.checklist || []).map(x => [x.t, x.done]));
       const checklist = val(el, 'steps').split('\n').map(x => x.trim()).filter(Boolean).map(t => ({ t, done: !!old.get(t) }));
-      const body = { title, status, areaId: val(el, 'area'), startDate: val(el, 'start'), endDate: val(el, 'end'), budget: val(el, 'budget') ? num(val(el, 'budget')) : '', budgetLines: Object.keys(REC_TYPES).map(k => ({ type: k, amount: num(val(el, 'bl_' + k)) })).filter(x => x.amount > 0), notes: val(el, 'notes'), checklist };
+      const body = { title, status, contactId: val(el, 'contactId'), areaId: val(el, 'area'), startDate: val(el, 'start'), endDate: val(el, 'end'), budget: val(el, 'budget') ? num(val(el, 'budget')) : '', budgetLines: Object.keys(REC_TYPES).map(k => ({ type: k, amount: num(val(el, 'bl_' + k)) })).filter(x => x.amount > 0), notes: val(el, 'notes'), checklist };
       if (status === 'done' && !body.endDate) body.endDate = today();
       const rec = p.id ? await api('PUT', '/api/projects/' + p.id, body) : await api('POST', '/api/projects', body);
       el.close(); await load();

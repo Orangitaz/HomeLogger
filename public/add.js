@@ -4,7 +4,7 @@
 
 function addContext() {
   const v = view || {}, c = { label: '', areaId: '', locationIds: [], projectId: '', applianceId: '', primary: 'rec' };
-  const byView = { appliances: 'appl', warranties: 'appl', belongings: 'bel', docs: 'doc', projects: 'proj', info: 'fact', myhome: 'place' };
+  const byView = { appliances: 'appl', warranties: 'appl', belongings: 'bel', docs: 'doc', projects: 'proj', info: 'fact', myhome: 'place', contacts: 'contact', contact: 'contact' };
   if (byView[v.name]) c.primary = byView[v.name];
   if (v.name === 'location') { const l = locOf(v.id); if (l) { c.locationIds = [l.id]; c.label = '📍 ' + l.name; c.primary = 'appl'; } }
   else if (v.name === 'area') { const a = areaOf(v.id); if (a) { c.areaId = a.id; c.label = (a.icon || '') + ' ' + a.name; c.primary = 'rec'; } }
@@ -43,6 +43,7 @@ function addSheet() {
     fact: ['🆘 Home info (shutoff, breaker, paint…)', () => factForm()],
     place: ['📍 Place (room, floor, outdoor)', () => newLocationMenu(view.name === 'location' ? view.id : '')],
     area: ['🧰 System / area (HVAC, roof…)', () => areaForm()],
+    contact: ['📇 Contact (plumber, insurance…)', () => contactForm()],
   };
   const order = [c.primary, ...Object.keys(opts).filter(k => k !== c.primary)];
   sheet(`<h3>Add</h3>${c.label ? `<p class="small" style="margin:-6px 0 10px">Adding to <b>${esc(c.label)}</b> — it will be filed there automatically.</p>` : ''}

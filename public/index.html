@@ -150,8 +150,9 @@ label.pick input{width:auto;padding:0;border:0;background:none;margin-top:3px;fl
 main .fab{display:none!important}
 .noadd #fabGlobal,.noadd #hdrAdd{display:none!important}
 @media(min-width:760px){#hdrAdd{display:block}#fabGlobal{display:none}}
-@media print{#fabGlobal,#hdrAdd{display:none!important}#side,.gs,.crumbs{display:none!important}body{padding-left:0!important}}
+@media print{#fabGlobal,#hdrAdd{display:none!important}.infoprint{display:block!important}#side,.gs,.crumbs{display:none!important}body{padding-left:0!important}}
 @media print{header,nav.bot,.fab,.noprint,.toast,.sheet-bg{display:none!important}body{background:#fff!important;padding:0!important}main{max-width:none;padding:0}.rep{border-radius:0;padding:0}.rep h2{break-after:avoid}.rep tr{break-inside:avoid}.rimgs img{height:110px}}
+  .infoprint{display:none}
 </style>
 </head>
 <body>
@@ -183,6 +184,7 @@ main .fab{display:none!important}
 <script src="expenses.js"></script>
 <script src="library.js"></script>
 <script src="notify.js"></script>
+<script src="contacts.js"></script>
 <script src="add.js"></script>
 <script>
 'use strict';
@@ -191,7 +193,7 @@ let APP_VERSION = 'dev';
 const GH_REPO = 'Orangitaz/HomeLogger';
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let S = { locations: [], areas: [], tasks: [], records: [], documents: [], facts: [], projects: [], appliances: [], belongings: [], checks: [], settings: {} };
+let S = { locations: [], areas: [], tasks: [], records: [], documents: [], facts: [], projects: [], appliances: [], belongings: [], checks: [], contacts: [], settings: {} };
 let view = { name: 'home' };
 const stack = [];
 
@@ -230,17 +232,18 @@ const rid = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), b => b.t
 const LKEYS = {
   locations: ['parentId', 'kind', 'name', 'icon', 'notes', 'details', 'order'],
   areas: ['name', 'icon', 'color', 'notes', 'coverId', 'details', 'order'],
-  tasks: ['locationIds', 'applianceId', 'areaId', 'title', 'intervalMonths', 'intervalDays', 'nextDue', 'lastDone', 'notes', 'priority', 'estCost', 'remindDays', 'snoozedUntil', 'vendor'],
-  records: ['locationIds', 'applianceId', 'taskId', 'skipped', 'areaId', 'projectId', 'type', 'date', 'title', 'vendor', 'notes', 'parts', 'cost'],
+  tasks: ['locationIds', 'applianceId', 'areaId', 'title', 'intervalMonths', 'intervalDays', 'nextDue', 'lastDone', 'notes', 'priority', 'estCost', 'remindDays', 'snoozedUntil', 'vendor', 'contactId'],
+  records: ['locationIds', 'applianceId', 'taskId', 'contactId', 'skipped', 'areaId', 'projectId', 'type', 'date', 'title', 'vendor', 'notes', 'parts', 'cost'],
   documents: ['locationIds', 'areaId', 'recordId', 'projectId', 'factId', 'applianceId', 'belongingId', 'category', 'title', 'notes', 'expires', 'fileId', 'fileName', 'mime', 'size'],
-  facts: ['locationIds', 'category', 'title', 'value', 'notes'],
-  projects: ['locationIds', 'areaId', 'title', 'status', 'notes', 'startDate', 'endDate', 'budget', 'budgetLines', 'checklist'],
-  appliances: ['locationIds', 'areaId', 'name', 'brand', 'model', 'serial', 'purchaseDate', 'warrantyEnd', 'price', 'store', 'notes', 'state', 'retiredDate', 'category'],
+  facts: ['locationIds', 'category', 'title', 'value', 'notes', 'contactId'],
+  projects: ['locationIds', 'areaId', 'title', 'status', 'notes', 'startDate', 'endDate', 'budget', 'budgetLines', 'checklist', 'contactId'],
+  appliances: ['locationIds', 'areaId', 'name', 'brand', 'model', 'serial', 'purchaseDate', 'warrantyEnd', 'price', 'store', 'notes', 'state', 'retiredDate', 'category', 'contactId'],
   belongings: ['locationIds', 'room', 'name', 'qty', 'value', 'purchaseDate', 'serial', 'notes', 'itemType', 'condition'],
   checks: ['key', 'done'],
+  contacts: ['name', 'company', 'trade', 'phone', 'phone2', 'email', 'website', 'address', 'accountNo', 'favorite', 'notes'],
 };
-const EMPTY_DB = () => ({ schemaVersion: HLCore.SCHEMA_VERSION, locations: [], areas: [], tasks: [], records: [], documents: [], facts: [], projects: [], appliances: [], belongings: [], checks: [], deleted: [], settings: { webhook: '' } });
-const COLS = ['locations', 'areas', 'tasks', 'records', 'documents', 'facts', 'projects', 'appliances', 'belongings', 'checks'];
+const EMPTY_DB = () => ({ schemaVersion: HLCore.SCHEMA_VERSION, locations: [], areas: [], tasks: [], records: [], documents: [], facts: [], projects: [], appliances: [], belongings: [], checks: [], contacts: [], deleted: [], settings: { webhook: '' } });
+const COLS = ['locations', 'areas', 'tasks', 'records', 'documents', 'facts', 'projects', 'appliances', 'belongings', 'checks', 'contacts'];
 function addMonths(dateStr, m) {
   const d = new Date(dateStr + 'T12:00:00'); const day = d.getDate();
   d.setMonth(d.getMonth() + m); if (d.getDate() !== day) d.setDate(0);
@@ -248,7 +251,8 @@ function addMonths(dateStr, m) {
 }
 // Keep the place tree and links tidy after a sync (no links to deleted places, no loops).
 function tidyLocal() {
-  let ch = false; const apIds = new Set(LDB.appliances.map(a => a.id));
+  let ch = false; const apIds = new Set(LDB.appliances.map(a => a.id)); const coIds = new Set((LDB.contacts || []).map(c => c.id));
+  for (const c of ['tasks', 'records', 'projects', 'appliances', 'facts']) for (const x of LDB[c]) if (x.contactId && !coIds.has(x.contactId)) { x.contactId = ''; ch = true; }
   for (const c of ['tasks', 'records']) for (const x of LDB[c]) if (x.applianceId && !apIds.has(x.applianceId)) { x.applianceId = ''; ch = true; } const ids = new Set(LDB.locations.map(l => l.id));
   for (const l of LDB.locations) {
     if (l.parentId && !ids.has(l.parentId)) { l.parentId = ''; ch = true; }
@@ -299,12 +303,17 @@ async function localApi(method, url, body, raw) {
     snoozedUntil: v => (HLSchedule.valid(v) ? v : ''),
     estCost: v => (v === '' || v == null ? '' : Number.isFinite(+v) && +v >= 0 ? +v : ''),
     taskId: v => (typeof v === 'string' && HEXID.test(v) ? v : ''),
+    contactId: v => (typeof v === 'string' && HEXID.test(v) ? v : ''),
+    favorite: v => !!v,
+    phone: v => String(v || '').slice(0, 40), phone2: v => String(v || '').slice(0, 40),
+    email: v => String(v || '').slice(0, 200),
+    website: v => { const u = String(v || '').trim(); if (!u) return ''; try { const x = new URL(/^https?:\/\//i.test(u) ? u : 'https://' + u); return /^https?:$/.test(x.protocol) ? x.toString().replace(/\/$/, '').slice(0, 300) : ''; } catch (e) { return ''; } },
     skipped: v => !!v,
-    category: v => (HLCore.APPLIANCE_CATEGORIES.includes(v) ? v : ''),
+    'appliances.category': v => (HLCore.APPLIANCE_CATEGORIES.includes(v) ? v : ''),
     kind: v => (HLCore.LOCATION_KINDS.includes(v) ? v : 'room'),
     details: v => { const o = {}; if (v && typeof v === 'object' && !Array.isArray(v)) for (const [k, x] of Object.entries(v).slice(0, 60)) if (typeof x === 'string' || typeof x === 'number') o[String(k).slice(0, 60)] = String(x).slice(0, 500); return o; },
   };
-  const pick = (o, keys) => { const r = {}; keys.forEach(k => { if (o && o[k] !== undefined) r[k] = CLEAN[k] ? CLEAN[k](o[k]) : o[k]; }); return r; };
+  const pick = (o, keys, col) => { const r = {}; keys.forEach(k => { if (o && o[k] !== undefined) { const f = CLEAN[col + '.' + k] || CLEAN[k]; r[k] = f ? f(o[k]) : o[k]; } }); return r; };
   if (a === 'all') return JSON.parse(JSON.stringify(LDB));
   if (a === 'version') return { version: APP_VERSION };
   if (a === 'settings' && method === 'PUT') {
@@ -315,7 +324,7 @@ async function localApi(method, url, body, raw) {
   if (a === 'files' && method === 'POST') { const fid = rid() + rid(); await idb.put('files', fid, raw); return { fileId: fid, size: raw.size }; }
   if (LKEYS[a]) {
     const list = LDB[a];
-    if (method === 'POST' && !b) { const created = now(); const item = Object.assign({ id: rid(), createdAt: created, updatedAt: created }, pick(body, LKEYS[a]));
+    if (method === 'POST' && !b) { const created = now(); const item = Object.assign({ id: rid(), createdAt: created, updatedAt: created }, pick(body, LKEYS[a], a));
       if (a === 'locations') { if (!String(item.name || '').trim()) throw new Error('A place needs a name'); if (item.parentId && !list.some(l => l.id === item.parentId)) throw new Error('Parent not found'); if (!item.kind) item.kind = 'room'; }
       list.push(item); await lsave(); return item; }
     const item = list.find(x => x.id === b);
@@ -323,7 +332,7 @@ async function localApi(method, url, body, raw) {
     if (a === 'tasks' && c === 'done' && method === 'POST') {
       const date = (body && body.date) || today();
       item.lastDone = date; item.nextDue = HLSchedule.advance(item, date); item.snoozedUntil = ''; item.updatedAt = now();
-      const rec = { id: rid(), createdAt: item.updatedAt, updatedAt: item.updatedAt, areaId: item.areaId, type: 'maintenance', applianceId: item.applianceId || '', taskId: item.id, date, title: item.title, locationIds: (item.locationIds || []).slice(), vendor: (body && body.vendor) || item.vendor || '', notes: (body && body.notes) || '', parts: '', cost: body && body.cost !== undefined && body.cost !== '' && +body.cost >= 0 ? +body.cost : '' };
+      const rec = { id: rid(), createdAt: item.updatedAt, updatedAt: item.updatedAt, areaId: item.areaId, type: 'maintenance', applianceId: item.applianceId || '', taskId: item.id, contactId: item.contactId || '', date, title: item.title, locationIds: (item.locationIds || []).slice(), vendor: (body && body.vendor) || item.vendor || '', notes: (body && body.notes) || '', parts: '', cost: body && body.cost !== undefined && body.cost !== '' && +body.cost >= 0 ? +body.cost : '' };
       LDB.records.push(rec); await lsave(); return { task: item, record: rec };
     }
     if (a === 'tasks' && c === 'skip' && method === 'POST') {
@@ -333,7 +342,7 @@ async function localApi(method, url, body, raw) {
     }
     if (method === 'PUT') {
       if (a === 'areas' && body.coverId && item.coverId && body.coverId !== item.coverId) await idb.del('files', item.coverId);
-      const patch = pick(body, LKEYS[a]);
+      const patch = pick(body, LKEYS[a], a);
       if (a === 'locations') {
         if (patch.name !== undefined && !String(patch.name).trim()) throw new Error('A place needs a name');
         if (patch.parentId) {
@@ -364,6 +373,8 @@ async function localApi(method, url, body, raw) {
         drop('documents', d => d.areaId === item.id || recs.has(d.recordId) || projs.has(d.projectId));
         if (item.coverId) await idb.del('files', item.coverId);
         for (const x of LDB.appliances) if (x.areaId === item.id) { x.areaId = ''; x.updatedAt = now(); } // keep the appliance, just unlink
+      } else if (a === 'contacts') {
+        for (const c of ['tasks', 'records', 'projects', 'appliances', 'facts']) for (const x of LDB[c]) if (x.contactId === item.id) { x.contactId = ''; x.updatedAt = now(); } // keep everything, just unlink
       } else if (a === 'appliances') {
         drop('documents', d => d.applianceId === item.id);
         for (const c of ['tasks', 'records']) for (const x of LDB[c]) if (x.applianceId === item.id) { x.applianceId = ''; x.updatedAt = now(); } // keep the history, just unlink
@@ -621,7 +632,7 @@ function sheet(html, onMount) {
   onMount && onMount(el);
   return el;
 }
-const val = (el, n) => el.querySelector('[name=' + n + ']').value.trim();
+const val = (el, n) => { const f = el.querySelector('[name=' + n + ']'); return f ? f.value.trim() : ''; };
 
 function areaForm(a) {
   a = a || {};
@@ -669,6 +680,7 @@ function taskForm(areaId, t) {
     <div style="flex:1"><label>Estimated cost</label><input name="estCost" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(t.estCost === undefined ? '' : t.estCost)}"></div></div>
     <label>Remind me this many days ahead (blank = default)</label><input name="remindDays" type="number" min="0" max="90" inputmode="numeric" value="${esc(t.remindDays === undefined ? '' : t.remindDays)}">
     <label>Usual vendor / who does it</label><input name="vendor" value="${esc(t.vendor || '')}">
+    ${contactPick(t.contactId)}
     <label>Notes</label><textarea name="notes">${esc(t.notes)}</textarea>
     ${t.id ? locLine('tasks', t) : ''}
     <div class="actions">${t.id ? '<button class="btn bad" id="del">Delete</button>' : ''}<button class="btn sec" id="cancel">Cancel</button><button class="btn" id="ok">Save</button></div>`,
@@ -680,7 +692,7 @@ function taskForm(areaId, t) {
       const title = val(el, 'title'); if (!title) return toast('Give it a name');
       const iv = val(el, 'interval'), isCustom = iv === 'custom';
       if (isCustom && !(parseInt(val(el, 'intervalDays'), 10) > 0)) return toast('Enter how many days between repeats');
-      const body = { areaId, title, intervalMonths: isCustom ? '' : iv, intervalDays: isCustom ? val(el, 'intervalDays') : '', nextDue: val(el, 'due'), notes: val(el, 'notes'), priority: val(el, 'priority'), estCost: val(el, 'estCost'), remindDays: val(el, 'remindDays'), vendor: val(el, 'vendor') };
+      const body = { areaId, title, intervalMonths: isCustom ? '' : iv, intervalDays: isCustom ? val(el, 'intervalDays') : '', nextDue: val(el, 'due'), notes: val(el, 'notes'), contactId: val(el, 'contactId'), priority: val(el, 'priority'), estCost: val(el, 'estCost'), remindDays: val(el, 'remindDays'), vendor: val(el, 'vendor') };
       if (t.id) await api('PUT', '/api/tasks/' + t.id, body); else await api('POST', '/api/tasks', body);
       el.close(); await load(); render();
     };
@@ -712,6 +724,7 @@ function recordForm(areaId, r, preset) {
     <label>What was done</label><input name="title" value="${esc(r.title)}" placeholder="e.g. Replaced water heater">
     <label>Date</label><input type="date" name="date" value="${esc(r.date || today())}">
     <label>Who / vendor</label><input name="vendor" value="${esc(r.vendor)}">
+    ${contactPick(r.contactId)}
     <label>Cost (optional)</label><input name="cost" inputmode="decimal" value="${r.cost ? esc(r.cost) : ''}" placeholder="0.00">
     <label>Parts / materials</label><input name="parts" value="${esc(r.parts)}" placeholder="e.g. 16x25x1 MERV 11 filter">
     ${S.projects.length ? '<label>Part of project</label><select name="project">' + projOpts + '</select>' : '<input type="hidden" name="project" value="' + esc(r.projectId || '') + '">'}
@@ -737,7 +750,7 @@ function recordForm(areaId, r, preset) {
       const projectId = val(el, 'project'), proj = S.projects.find(p => p.id === projectId);
       const area = areaId || (proj && proj.areaId) || '';
       const costTxt = val(el, 'cost');
-      const body = { areaId: area, projectId, type, title, date: val(el, 'date') || today(), vendor: val(el, 'vendor'), parts: val(el, 'parts'), notes: val(el, 'notes'), cost: costTxt ? num(costTxt) : '' };
+      const body = { areaId: area, projectId, type, title, date: val(el, 'date') || today(), vendor: val(el, 'vendor'), contactId: val(el, 'contactId'), parts: val(el, 'parts'), notes: val(el, 'notes'), cost: costTxt ? num(costTxt) : '' };
       let rec;
       if (r.id) rec = await api('PUT', '/api/records/' + r.id, body); else rec = await api('POST', '/api/records', body);
       const fi = el.querySelector('[name=file]');
@@ -982,16 +995,17 @@ function renderSettings() {
 const SECTIONS = [
   { v: 'home', i: '📊', t: 'Dashboard' }, { v: 'myhome', i: '🏡', t: 'My Home' }, { v: 'maintenance', i: '🔧', t: 'Maintenance' }, { v: 'appliances', i: '🔌', t: 'Appliances & Systems' },
   { v: 'projects', i: '🏗️', t: 'Projects' }, { v: 'belongings', i: '🛋️', t: 'Inventory' }, { v: 'docs', i: '📁', t: 'Documents' },
-  { v: 'expenses', i: '💵', t: 'Expenses' }, { v: 'report', i: '📄', t: 'Reports' }, { v: 'settings', i: '⚙️', t: 'Settings' },
+  { v: 'expenses', i: '💵', t: 'Expenses' }, { v: 'contacts', i: '📇', t: 'Contacts' }, { v: 'report', i: '📄', t: 'Reports' }, { v: 'settings', i: '⚙️', t: 'Settings' },
 ];
 const ROOTS = [...SECTIONS.map(x => x.v), 'search'];
-const SECTION_OF = { task: 'maintenance', equipment: 'appliances', labels: 'appliances', location: 'myhome', area: 'myhome', info: 'myhome', project: 'projects', warranties: 'appliances', season: 'home', search: 'home' };
-const TITLES = { expenses: 'Expenses', task: 'Task', maintenance: 'Maintenance', equipment: 'Appliance or system', labels: 'Labels', location: 'Place', home: 'Dashboard', myhome: 'My Home', docs: 'Documents', search: 'Search', settings: 'Settings', info: 'Home info', projects: 'Projects', report: 'Reports', appliances: 'Appliances & Systems', warranties: 'Warranties', belongings: 'Inventory', season: 'This season' };
+const SECTION_OF = { contact: 'contacts', task: 'maintenance', equipment: 'appliances', labels: 'appliances', location: 'myhome', area: 'myhome', info: 'myhome', project: 'projects', warranties: 'appliances', season: 'home', search: 'home' };
+const TITLES = { contacts: 'Contacts', contact: 'Contact', expenses: 'Expenses', task: 'Task', maintenance: 'Maintenance', equipment: 'Appliance or system', labels: 'Labels', location: 'Place', home: 'Dashboard', myhome: 'My Home', docs: 'Documents', search: 'Search', settings: 'Settings', info: 'Home info', projects: 'Projects', report: 'Reports', appliances: 'Appliances & Systems', warranties: 'Warranties', belongings: 'Inventory', season: 'This season' };
 const sectionOf = n => SECTION_OF[n] || n;
 function viewTitle(v) {
   if (v.name === 'area') return (areaOf(v.id) || {}).name || 'Area';
   if (v.name === 'location') return (locOf(v.id) || {}).name || 'Place';
   if (v.name === 'equipment') return (S.appliances.find(x => x.id === v.id) || {}).name || 'Equipment';
+  if (v.name === 'contact') return (S.contacts.find(x => x.id === v.id) || {}).name || 'Contact';
   if (v.name === 'task') return (S.tasks.find(x => x.id === v.id) || {}).title || 'Task';
   if (v.name === 'project') return (S.projects.find(p => p.id === v.id) || {}).title || 'Project';
   return TITLES[v.name] || 'HomeLogger';
@@ -1027,7 +1041,7 @@ function parseHash() {
   if (!m) return { name: 'home' };
   const name = m[1];
   if (!(name in TITLES) && name !== 'area' && name !== 'project') return { name: 'home' };
-  if ((name === 'area' || name === 'project' || name === 'location' || name === 'equipment' || name === 'task') && !m[2]) return { name: 'home' };
+  if ((name === 'area' || name === 'project' || name === 'location' || name === 'equipment' || name === 'task' || name === 'contact') && !m[2]) return { name: 'home' };
   return m[2] ? { name, id: m[2] } : { name };
 }
 let depth = 0, popping = false;
@@ -1050,7 +1064,7 @@ function render() {
   $('#title').textContent = viewTitle(view);
   const app = $('#app');
   const scroll = window.scrollY;
-  app.innerHTML = { home: renderDashboard, myhome: renderMyHome, location: renderLocation, equipment: renderEquipment, maintenance: renderMaintenance, expenses: renderExpenses, task: renderTask, labels: renderLabels, area: renderArea, docs: renderDocs, search: renderSearch, settings: renderSettings, info: renderInfo, projects: renderProjects, project: renderProject, report: renderReport, appliances: renderAppliances, warranties: renderWarranties, belongings: renderBelongings, season: renderSeason }[view.name]();
+  app.innerHTML = { home: renderDashboard, myhome: renderMyHome, location: renderLocation, equipment: renderEquipment, maintenance: renderMaintenance, expenses: renderExpenses, contacts: renderContacts, contact: renderContact, task: renderTask, labels: renderLabels, area: renderArea, docs: renderDocs, search: renderSearch, settings: renderSettings, info: renderInfo, projects: renderProjects, project: renderProject, report: renderReport, appliances: renderAppliances, warranties: renderWarranties, belongings: renderBelongings, season: renderSeason }[view.name]();
   if (view.name === 'search') { runSearch(view.q || ''); $('#q').oninput = e => { view.q = e.target.value; runSearch(view.q); }; $('#q').focus(); }
   if (view.name === 'settings') mountSettings();
   window.scrollTo(0, scroll);

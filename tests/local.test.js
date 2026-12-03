@@ -22,7 +22,7 @@ describe('phone (local) mode', () => {
 
   test('runs in local mode, new data starts at the current schema', async () => {
     assert.equal(await page.evaluate(() => LOCAL), true);
-    assert.equal((await call('GET', '/api/all')).schemaVersion, 2);
+    assert.equal((await call('GET', '/api/all')).schemaVersion, 3);
   });
 
   test('project budget lines and new expense types work on the phone', async () => {
@@ -42,6 +42,16 @@ describe('phone (local) mode', () => {
     await page.evaluate(async () => { await load(); view = { name: 'docs' }; render(); });
     assert.match(await page.innerText('#app'), /documents/);
     await call('DELETE', '/api/belongings/' + b.id);
+  });
+
+  test('contacts and document/info categories work on the phone', async () => {
+    const c = await call('POST', '/api/contacts', { name: 'Joe', phone: '555', website: 'javascript:x', favorite: 1 });
+    assert.deepEqual([c.name, c.website, c.favorite], ['Joe', '', true]);
+    const f = await call('POST', '/api/facts', { title: 'Main', category: 'Shutoffs' }); assert.equal(f.category, 'Shutoffs');
+    const d = await call('POST', '/api/documents', { title: 'Deed', category: 'Deed', fileId: 'ab12' }); assert.equal(d.category, 'Deed');
+    const r = await call('POST', '/api/records', { title: 'Fix', contactId: c.id }); await call('DELETE', '/api/contacts/' + c.id);
+    assert.equal((await call('GET', '/api/all')).records.find(x => x.id === r.id).contactId, '');
+    for (const [col, x] of [['facts', f], ['documents', d], ['records', r]]) await call('DELETE', '/api/' + col + '/' + x.id);
   });
 
   test('places, links, validation, cascade and task history all work on the phone', async () => {
@@ -93,7 +103,7 @@ describe('phone (local) mode', () => {
       records: [{ id: 'cccccccccccc', title: 'Fixed', date: '2024-01-01', cost: 5 }], documents: [], facts: [], projects: [], appliances: [{ id: 'dddddddddddd', name: 'Fridge' }], belongings: [], checks: [], deleted: [], settings: { webhook: '' } }));
     await page.reload(); await page.waitForSelector('#nav');
     const all = await call('GET', '/api/all');
-    assert.equal(all.schemaVersion, 2); assert.deepEqual(all.locations, []);
+    assert.equal(all.schemaVersion, 3); assert.deepEqual(all.locations, []);
     assert.equal(all.tasks.length, 1); assert.deepEqual(all.appliances[0].locationIds, []); assert.equal(all.records[0].cost, 5);
     assert.equal(await page.evaluate(async () => !!(await idb.get('kv', 'db-before-v1'))), true);
     assert.deepEqual(errors, []);
@@ -112,7 +122,7 @@ describe('phone (local) mode', () => {
     const old = JSON.stringify({ areas: [{ id: 'aaaaaaaaaaaa', name: 'Roof' }], tasks: [], records: [], documents: [], facts: [], projects: [], appliances: [{ id: 'eeeeeeeeeeee', name: 'Pump' }], belongings: [] });
     await page.evaluate(async t => { await localRestore(new File([t], 'b.json')); await load(); }, old);
     const all = await call('GET', '/api/all');
-    assert.equal(all.schemaVersion, 2); assert.equal(all.areas[0].name, 'Roof'); assert.deepEqual(all.appliances[0].locationIds, []);
+    assert.equal(all.schemaVersion, 3); assert.equal(all.areas[0].name, 'Roof'); assert.deepEqual(all.appliances[0].locationIds, []);
     const bad = await page.evaluate(async () => { try { await localRestore(new File(['{"nope":1}'], 'b.json')); return 'accepted'; } catch (e) { return e.message; } });
     assert.match(bad, /Not a HomeLogger backup/);
     assert.equal((await call('GET', '/api/all')).areas[0].name, 'Roof');

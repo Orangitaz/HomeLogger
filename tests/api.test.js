@@ -109,7 +109,7 @@ describe('API', () => {
     await assert.rejects(() => s.api('GET', '/api/nope'), e => e.status === 404);
     await assert.rejects(() => s.api('POST', '/api/status', {}), e => e.status === 404);
     const v = await s.api('GET', '/api/version');
-    assert.ok(v.version); assert.equal(v.schemaVersion, 2); assert.equal(v.auth, false);
+    assert.ok(v.version); assert.equal(v.schemaVersion, 3); assert.equal(v.auth, false);
   });
 
   test('sync: a second device receives changes and deletions, newest edit wins, an older edit loses to a delete', async () => {

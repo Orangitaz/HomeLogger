@@ -78,3 +78,17 @@ describe('phone reminders (bridge contract)', () => {
     assert.equal(await page.evaluate(() => window.__sent[window.__sent.length - 1].on), false);
   });
 });
+
+describe('categories survive (regression: appliance type cleaning must not touch other collections)', () => {
+  let s; before(async () => { s = await startServer(); }); after(() => s.stop());
+  test('documents and Home info keep their own categories; appliances still validate theirs', async () => {
+    const d = await s.api('POST', '/api/documents', { title: 'Policy', category: 'Insurance', fileId: 'ab12', fileName: 'a.pdf', mime: 'application/pdf', size: 1 });
+    assert.equal(d.category, 'Insurance');
+    assert.equal((await s.api('PUT', '/api/documents/' + d.id, { category: 'Receipt' })).category, 'Receipt');
+    const f = await s.api('POST', '/api/facts', { title: 'Water main', category: 'Shutoffs' });
+    assert.equal(f.category, 'Shutoffs');
+    const a = await s.api('POST', '/api/appliances', { name: 'Furnace', category: 'hvac' });
+    assert.equal(a.category, 'hvac');
+    assert.equal((await s.api('PUT', '/api/appliances/' + a.id, { category: 'Shutoffs' })).category, '');
+  });
+});

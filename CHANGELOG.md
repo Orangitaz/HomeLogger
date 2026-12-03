@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.5.0
+**Contacts and a better Home info page.**
+- **Contacts section:** people and companies you call (name, company, what they do, phones, email, address, website, account number, notes, favorite). Search, filter by trade, tap to call, text, email, map or open the website. A contact page shows every job they did for you, total spent and last used, plus the equipment and projects they handle. Delete is in the Edit screen.
+- **Link work to a contact:** recurring tasks, work entries, projects and appliances & systems have a Contact picker. Choosing one fills the vendor name. Finishing a recurring task logs the work under its contact. Deleting a contact never deletes history; it only removes the link.
+- **Existing "Contacts" notes in Home info** are copied into Contacts automatically (the originals are kept, and hidden from Home info). A verified backup is taken before the upgrade, as always.
+- **Home info:** "Who to call" (favorites, plus emergency, utility and insurance contacts) shows on the page; codes and access items are masked in the list; **Print info sheet** makes a one-page sheet with shutoffs, specs and who to call, and leaves codes off it.
+- **Fixed:** since 2.1.1, saving a document or a Home info item could blank its category (appliance type checking was applied to every `category` field). Appliances were not affected. Items saved in that period show as uncategorized; open them and pick the category again. Nothing else was lost.
+- Data layout is now schema 3 (adds `contacts`).
+
 ## 2.4.1
 - **Delete an area from its Edit screen** (like everything else in the app). The confirmation now says exactly what goes with it (tasks, history entries, projects, documents). The old Delete button on the area's Info tab is gone.
 

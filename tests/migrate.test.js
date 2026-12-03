@@ -79,7 +79,7 @@ describe('old data shapes load in the real server', () => {
   });
 });
 
-describe('real migration 1 -> 2 (locations)', () => {
+describe('real migration 1 -> 3 (locations, contacts)', () => {
   test('adds locations and locationIds, keeps every record and the file link, writes a verified backup first', async () => {
     const d = tmpDir('v2'); const fid = 'aaaaaaaaaaaaaaaa'; fs.mkdirSync(path.join(d, 'files')); fs.writeFileSync(path.join(d, 'files', fid), 'bytes');
     const old = { areas: [{ id: 'aaaaaaaaaaaa', name: 'Kitchen' }], tasks: [{ id: 'bbbbbbbbbbbb', areaId: 'aaaaaaaaaaaa', title: 'T' }], records: [{ id: 'cccccccccccc', title: 'R', date: '2024-01-01' }],
@@ -91,11 +91,29 @@ describe('real migration 1 -> 2 (locations)', () => {
       assert.deepEqual(all.locations, []);
       for (const c of ['tasks', 'records', 'documents', 'appliances', 'belongings']) for (const x of all[c]) assert.deepEqual(x.locationIds, [], c);
       assert.equal(all.tasks[0].areaId, 'aaaaaaaaaaaa'); assert.equal(all.documents[0].fileId, fid);
-      assert.equal((await s.api('GET', '/api/version')).schemaVersion, 2);
-      const b = fs.readdirSync(path.join(d, 'backups')).filter(n => n.startsWith('pre-migration-v1-to-v2'));
+      assert.equal((await s.api('GET', '/api/version')).schemaVersion, 3);
+      const b = fs.readdirSync(path.join(d, 'backups')).filter(n => n.startsWith('pre-migration-v1-to-v3'));
       assert.equal(b.length, 1);
       const { verifyArchive } = require('../lib/archive'); const m = (await verifyArchive(path.join(d, 'backups', b[0]))).manifest;
       assert.equal(m.counts.tasks, 1); assert.ok(m.files[fid]);
+    } finally { await s.stop(); rm(d); }
+  });
+});
+
+describe('migration 2 -> 3 (contacts)', () => {
+  test('copies facts filed under Contacts into contacts, keeps the originals, backs up first', async () => {
+    const d = tmpDir('v3');
+    const old = { schemaVersion: 2, locations: [], areas: [], tasks: [], records: [], documents: [], projects: [], appliances: [], belongings: [], checks: [],
+      facts: [{ id: 'aaaaaaaaaaaa', category: 'Contacts', title: 'Joe the plumber', value: '555-123-4567', notes: 'Cash only', locationIds: [], createdAt: '2025-01-01T00:00:00.000Z' }, { id: 'bbbbbbbbbbbb', category: 'Shutoffs', title: 'Water', value: 'Basement', locationIds: [] }] };
+    fs.writeFileSync(path.join(d, 'db.json'), JSON.stringify(old));
+    const s = await startServer({ dataDir: d });
+    try {
+      const all = await s.api('GET', '/api/all');
+      assert.equal(all.contacts.length, 1);
+      assert.deepEqual([all.contacts[0].name, all.contacts[0].phone, all.contacts[0].notes], ['Joe the plumber', '555-123-4567', 'Cash only']);
+      assert.equal(all.facts.length, 2, 'the original facts are untouched');
+      assert.equal(all.facts.find(f => f.id === 'aaaaaaaaaaaa').contactId, 'aaaaaaaaaaaa');
+      assert.equal(fs.readdirSync(path.join(d, 'backups')).filter(n => n.startsWith('pre-migration-v2-to-v3')).length, 1);
     } finally { await s.stop(); rm(d); }
   });
 });

@@ -61,3 +61,9 @@ All endpoints are under `/api`, JSON in and out. If `HOMELOGGER_PASSWORD` is set
 - `belongings` add `itemType` (`Electronics, Furniture, Appliances, Kitchenware, Jewelry & valuables, Tools, Clothing, Art & decor, Sports & outdoor, Other`, else `""`) and `condition` (`new|good|fair|poor`, else `""`).
 - The document library filters (search, expiring, not filed) are computed in the app from existing `documents` fields; no new API.
 - Android only: the page calls `AndroidBridge.setReminders(json)` with `{ on, hour, lead, items: [{ id, k: 't'|'d'|'w', t, d, q?, l? }] }` whenever data loads; `Reminders.java` shows the daily notification.
+
+## Contacts (2.5)
+- New collection `contacts`: `name, company, trade, phone, phone2, email, website (http/https only), address, accountNo, favorite, notes`. Synced like everything else.
+- `contactId` on `tasks, records, projects, appliances, facts`. Deleting a contact clears the link and keeps the item. Completing a task copies its `contactId` to the history entry and fills `vendor` with the contact name when no vendor was given.
+- Schema 3 migration copies facts filed under "Contacts" into `contacts` (same id) and sets `fact.contactId`; the original facts are untouched.
+- Field cleaners are now looked up per collection (`appliances.category`), so `category` means different things on appliances, documents and facts.
