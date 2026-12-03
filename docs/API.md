@@ -51,3 +51,8 @@ All endpoints are under `/api`, JSON in and out. If `HOMELOGGER_PASSWORD` is set
 - Snooze: `PUT /api/tasks/<id>` with `snoozedUntil`.
 - `GET /api/reminders/preview` → `{ lines }` what would be sent now. `POST /api/reminders/test` sends a test message. `POST /api/reminders/run` sends the digest now (deduplicated; `date` only honoured when `HOMELOGGER_TEST=1`).
 - Messages go to ntfy (`<server>/<topic>`, optional bearer token) and/or the webhook (JSON `{app,title,count,items,text}`).
+
+## Expenses and budgets (2.3)
+- There is no expenses collection: an expense is a `records` entry with a positive `cost` (skipped entries have none). `records.type` is one of `maintenance, repair, upgrade, supplies, service, other`.
+- `projects.budgetLines`: `[{ type, amount }]` (type a lowercase word, amount ≥ 0 with 2 decimals, at most 12; zero or invalid lines are dropped). When present, the project budget is their sum; otherwise `budget` is used.
+- The Expenses screen exports CSV in the browser (`Date, Type, What, Vendor, Cost, Place, Appliance / system, Project, Notes`).

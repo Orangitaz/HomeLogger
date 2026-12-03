@@ -161,8 +161,23 @@ function attachFilesSheet(o) {
 // ---------- Projects ----------
 const PSTATUS = { planned: '📝 Planned', active: '🚧 In progress', done: '✅ Done' };
 const projSpent = p => S.records.filter(r => r.projectId === p.id).reduce((s, r) => s + recCost(r), 0);
+const projBudget = p => { const l = (p.budgetLines || []).reduce((s, x) => s + num(x.amount), 0); return l || num(p.budget); };
 const projPct = p => { const c = p.checklist || []; return c.length ? Math.round(100 * c.filter(x => x.done).length / c.length) : null; };
 const bar = pct => pct == null ? '' : `<div class="prog"><div style="width:${pct}%"></div></div>`;
+
+// Budget vs actual for one project: planned and spent per type, what is left, and a warning when over.
+function budgetTable(p, recs) {
+  const budget = projBudget(p), spent = recs.reduce((s, r) => s + recCost(r), 0);
+  if (!budget) return '';
+  const left = budget - spent, rows = [], lines = p.budgetLines || [];
+  const types = [...new Set([...lines.map(x => x.type), ...recs.filter(r => recCost(r)).map(r => r.type || 'maintenance')])];
+  if (lines.length) for (const k of types) {
+    const plan = num((lines.find(x => x.type === k) || {}).amount), act = recs.filter(r => (r.type || 'maintenance') === k).reduce((s, r) => s + recCost(r), 0);
+    rows.push(`<tr><td>${esc(REC_TYPES[k] || k)}</td><td class="nw">${money(plan)}</td><td class="nw" ${plan && act > plan ? 'style="color:var(--bad-t)"' : ''}>${money(act)}</td><td class="nw">${plan ? money(plan - act) : '—'}</td></tr>`);
+  }
+  return `<div class="small" id="budgetLeft" style="margin-top:8px;${left < 0 ? 'color:var(--bad-t);font-weight:600' : ''}">${left < 0 ? money(-left) + ' over budget' : money(left) + ' left of ' + money(budget)} · ${Math.round(100 * spent / budget)}% used</div>`
+    + (rows.length ? `<table class="bt" style="width:100%;margin-top:6px"><tr><th align="left">Type</th><th align="left">Planned</th><th align="left">Actual</th><th align="left">Left</th></tr>${rows.join('')}</table>` : '');
+}
 
 function renderProjects() {
   const f = view.pf || 'active';
@@ -171,7 +186,7 @@ function renderProjects() {
   h += list.length ? list.map(p => {
     const a = areaOf(p.areaId), spent = projSpent(p), pc = projPct(p);
     return `<div class="row" data-proj="${p.id}"><div class="thumb">🏗️</div><div class="grow"><div class="t">${esc(p.title)}</div>
-      <div class="s">${esc(PSTATUS[p.status || 'planned'])}${a ? ' · ' + esc(a.name) : ''}${spent ? ' · ' + money(spent) + (num(p.budget) ? ' of ' + money(num(p.budget)) : '') : (num(p.budget) ? ' · budget ' + money(num(p.budget)) : '')}</div>${bar(pc)}</div></div>`;
+      <div class="s">${esc(PSTATUS[p.status || 'planned'])}${a ? ' · ' + esc(a.name) : ''}${spent ? ' · ' + money(spent) + (projBudget(p) ? ' of ' + money(projBudget(p)) : '') : (projBudget(p) ? ' · budget ' + money(projBudget(p)) : '')}</div>${bar(pc)}</div></div>`;
   }).join('') : `<div class="empty"><div class="big">🏗️</div><p>Bigger jobs live here: a new deck, a bathroom remodel, a roof.<br>Track the steps, the cost, the work done, and before / after photos.</p></div>`;
   return h + '<button class="fab" id="fabProj">+</button>';
 }
@@ -187,6 +202,8 @@ function projectForm(p) {
     <label>Start date</label><input type="date" name="start" value="${esc(p.startDate || '')}">
     <label>Finish date</label><input type="date" name="end" value="${esc(p.endDate || '')}">
     <label>Budget (optional)</label><input name="budget" inputmode="decimal" value="${p.budget ? esc(p.budget) : ''}" placeholder="0.00">
+    <label>Planned cost by type (optional)</label><div class="two" style="gap:8px">${Object.entries(REC_TYPES).map(([k, l]) => `<div style="flex:1;min-width:120px"><div class="small">${esc(l)}</div><input name="bl_${k}" inputmode="decimal" placeholder="0.00" value="${esc(((p.budgetLines || []).find(x => x.type === k) || {}).amount || '')}"></div>`).join('')}</div>
+    <div class="small">If you fill these in they add up to the budget. Otherwise use the total above.</div>
     <label>Steps (one per line)</label><textarea name="steps" placeholder="Get quotes&#10;Order materials&#10;Demo&#10;Install">${esc((p.checklist || []).map(x => x.t).join('\n'))}</textarea>
     <label>Notes</label><textarea name="notes">${esc(p.notes)}</textarea>
     <div class="actions"><button class="btn sec" id="cancel">Cancel</button><button class="btn" id="ok">Save</button></div>`,
@@ -197,7 +214,7 @@ function projectForm(p) {
       const title = val(el, 'title'); if (!title) return toast('Name the project');
       const old = new Map((p.checklist || []).map(x => [x.t, x.done]));
       const checklist = val(el, 'steps').split('\n').map(x => x.trim()).filter(Boolean).map(t => ({ t, done: !!old.get(t) }));
-      const body = { title, status, areaId: val(el, 'area'), startDate: val(el, 'start'), endDate: val(el, 'end'), budget: val(el, 'budget') ? num(val(el, 'budget')) : '', notes: val(el, 'notes'), checklist };
+      const body = { title, status, areaId: val(el, 'area'), startDate: val(el, 'start'), endDate: val(el, 'end'), budget: val(el, 'budget') ? num(val(el, 'budget')) : '', budgetLines: Object.keys(REC_TYPES).map(k => ({ type: k, amount: num(val(el, 'bl_' + k)) })).filter(x => x.amount > 0), notes: val(el, 'notes'), checklist };
       if (status === 'done' && !body.endDate) body.endDate = today();
       const rec = p.id ? await api('PUT', '/api/projects/' + p.id, body) : await api('POST', '/api/projects', body);
       el.close(); await load();
@@ -211,12 +228,12 @@ function renderProject() {
   const a = areaOf(p.areaId), recs = S.records.filter(r => r.projectId === p.id).sort((x, y) => x.date < y.date ? 1 : -1);
   const docs = S.documents.filter(d => d.projectId === p.id);
   const imgs = docs.filter(d => (d.mime || '').startsWith('image/')), others = docs.filter(d => !(d.mime || '').startsWith('image/'));
-  const spent = projSpent(p), budget = num(p.budget), pc = projPct(p);
+  const spent = projSpent(p), budget = projBudget(p), pc = projPct(p);
   let h = `<div class="hero"><div class="bigic">🏗️</div><div class="grow"><div class="small">${a ? esc(a.icon + ' ' + a.name) : 'Whole home'}${p.startDate ? ' · started ' + fmt(p.startDate) : ''}${p.endDate ? ' · finish ' + fmt(p.endDate) : ''}</div></div><button class="btn sec sm" id="editProj">Edit</button></div>`;
   h += '<div class="chips">' + Object.entries(PSTATUS).map(([k, l]) => `<span class="chip ${(p.status || 'planned') === k ? 'on' : ''}" data-pstatus="${k}">${l}</span>`).join('') + '</div>';
   if (spent || budget) {
     const over = budget && spent > budget;
-    h += `<div class="card" style="margin:8px 0"><div class="two"><div><div class="small">Spent</div><div class="big2" ${over ? 'style="color:var(--bad-t)"' : ''}>${money(spent)}</div></div><div><div class="small">Budget</div><div class="big2">${budget ? money(budget) : '—'}</div></div></div>${budget ? bar(Math.min(100, Math.round(100 * spent / budget))) : ''}</div>`;
+    h += `<div class="card" style="margin:8px 0"><div class="two"><div><div class="small">Spent</div><div class="big2" ${over ? 'style="color:var(--bad-t)"' : ''}>${money(spent)}</div></div><div><div class="small">Budget</div><div class="big2">${budget ? money(budget) : '—'}</div></div></div>${budget ? bar(Math.min(100, Math.round(100 * spent / budget))) : ''}${budgetTable(p, recs)}</div>`;
   }
   if (p.notes) h += `<div class="card" style="margin:8px 0">${esc(p.notes)}</div>`;
   h += locLine('projects', p);

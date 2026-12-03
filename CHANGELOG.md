@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.3.0
+**Expenses** and **project budgets**.
+- **Expenses section:** every cost you have recorded in one place, with year and type filters, monthly bars, "where it went" by type, place, appliance/system, project or vendor, the entries themselves, **Add expense**, and CSV export. No separate database: an expense is a history entry with a cost, so totals always match equipment pages, project budgets and reports. Skipped tasks never count.
+- **Project budget vs. actual:** plan costs by type (maintenance, repair, upgrade, supplies, service, other) when creating or editing a project; the project page shows planned, actual and left per type, plus "left of budget" or "over budget" overall. The old single budget number still works.
+- New entry types: Supplies, Service / inspection, Other.
+- Phone app: same, offline.
+
 ## 2.2.0
 **Maintenance** becomes its own section.
 - **Maintenance screen:** overdue / due in 14 days / estimated cost (next 90 days) / maintenance spend this year; filters (Needs attention, Upcoming, All, Snoozed), priority filter, and grouping by date (months), place, or appliance/system.

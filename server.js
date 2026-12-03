@@ -133,7 +133,7 @@ const COLLECTIONS = {
   // Home info: shutoff locations, paint colors, sizes, contacts... (photos are documents with factId)
   facts: ['locationIds', 'category', 'title', 'value', 'notes'],
   // Upgrade projects with status, checklist and budget (before/after photos are documents with projectId)
-  projects: ['locationIds', 'areaId', 'title', 'status', 'notes', 'startDate', 'endDate', 'budget', 'checklist'],
+  projects: ['locationIds', 'areaId', 'title', 'status', 'notes', 'startDate', 'endDate', 'budget', 'budgetLines', 'checklist'],
   // Appliance & system register (nameplate photos and manuals are documents with applianceId)
   appliances: ['locationIds', 'areaId', 'name', 'brand', 'model', 'serial', 'purchaseDate', 'warrantyEnd', 'price', 'store', 'notes', 'state', 'retiredDate', 'category'],
   // Belongings inventory for insurance (photos are documents with belongingId)
@@ -173,6 +173,7 @@ const CLEAN = {
   applianceId: v => (typeof v === 'string' && HEX.test(v) ? v : ''),
   state: v => (v === 'retired' ? 'retired' : 'active'),
   category: v => (core.APPLIANCE_CATEGORIES.includes(v) ? v : ''),
+  budgetLines: v => (Array.isArray(v) ? v.filter(x => x && /^[a-z]{2,20}$/.test(x.type)).map(x => ({ type: x.type, amount: Math.max(0, Math.round((+x.amount || 0) * 100) / 100) })).filter(x => x.amount > 0).slice(0, 12) : []),
   priority: v => (sched.PRIORITIES.includes(v) ? v : 'normal'),
   intervalDays: v => { const n = parseInt(v, 10); return n > 0 && n <= 3650 ? String(n) : ''; },
   remindDays: v => (v === '' || v == null ? '' : Math.min(90, Math.max(0, parseInt(v, 10) || 0))),

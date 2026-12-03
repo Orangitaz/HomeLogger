@@ -25,6 +25,16 @@ describe('phone (local) mode', () => {
     assert.equal((await call('GET', '/api/all')).schemaVersion, 2);
   });
 
+  test('project budget lines and new expense types work on the phone', async () => {
+    const p = await call('POST', '/api/projects', { title: 'Deck', budgetLines: [{ type: 'supplies', amount: '99.999' }, { type: 'BAD!', amount: 4 }] });
+    assert.deepEqual(p.budgetLines, [{ type: 'supplies', amount: 100 }]);
+    const r = await call('POST', '/api/records', { title: 'Boards', type: 'supplies', cost: 20, projectId: p.id });
+    assert.equal(r.type, 'supplies');
+    await page.evaluate(async () => { await load(); view = { name: 'expenses' }; render(); });
+    assert.match(await page.innerText('#expTotal'), /20\.00/);
+    await call('DELETE', '/api/records/' + r.id); await call('DELETE', '/api/projects/' + p.id);
+  });
+
   test('places, links, validation, cascade and task history all work on the phone', async () => {
     const h = await call('POST', '/api/locations', { name: 'House', kind: 'building' });
     const r = await call('POST', '/api/locations', { name: 'Den', kind: 'room', parentId: h.id });

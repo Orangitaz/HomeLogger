@@ -180,6 +180,7 @@ main .fab{display:none!important}
 <script src="vendor/qrcode.js"></script>
 <script src="equipment.js"></script>
 <script src="maintenance.js"></script>
+<script src="expenses.js"></script>
 <script src="add.js"></script>
 <script>
 'use strict';
@@ -196,7 +197,7 @@ const ICONS = ['🏠','❄️','🔥','🚿','💧','⚡','🧊','🍳','🧺','
 const COLORS = ['#2ee6a6','#4aa8ff','#ffb84a','#ff5d6c','#b58cff','#ff8ad8','#5ee0ff','#a3e635'];
 const QUICK = {'HVAC':'❄️','Roof':'🏚️','Water heater':'🚿','Plumbing':'💧','Electrical':'⚡','Kitchen':'🍳','Laundry':'🧺','Garage':'🚗','Yard':'🌳','Windows & doors':'🪟','Appliances':'🔌','Pool':'🏊'};
 const DOC_CATS = ['Receipt','Warranty','Manual','Insurance','Deed / Title','Permit','Inspection','Tax','Contract','Photo','Before','Progress','After','Other'];
-const REC_TYPES = { maintenance: '🔧 Maintenance', repair: '🛠️ Repair', upgrade: '⬆️ Upgrade' };
+const REC_TYPES = { maintenance: '🔧 Maintenance', repair: '🛠️ Repair', upgrade: '⬆️ Upgrade', supplies: '🧰 Supplies', service: '📋 Service / inspection', other: '🧾 Other' };
 const INTERVALS = [['', 'One-time'], ['1', 'Every month'], ['3', 'Every 3 months'], ['6', 'Every 6 months'], ['12', 'Every year'], ['24', 'Every 2 years'], ['36', 'Every 3 years'], ['60', 'Every 5 years'], ['120', 'Every 10 years']];
 
 async function remoteApi(method, url, body, raw) {
@@ -231,7 +232,7 @@ const LKEYS = {
   records: ['locationIds', 'applianceId', 'taskId', 'skipped', 'areaId', 'projectId', 'type', 'date', 'title', 'vendor', 'notes', 'parts', 'cost'],
   documents: ['locationIds', 'areaId', 'recordId', 'projectId', 'factId', 'applianceId', 'belongingId', 'category', 'title', 'notes', 'expires', 'fileId', 'fileName', 'mime', 'size'],
   facts: ['locationIds', 'category', 'title', 'value', 'notes'],
-  projects: ['locationIds', 'areaId', 'title', 'status', 'notes', 'startDate', 'endDate', 'budget', 'checklist'],
+  projects: ['locationIds', 'areaId', 'title', 'status', 'notes', 'startDate', 'endDate', 'budget', 'budgetLines', 'checklist'],
   appliances: ['locationIds', 'areaId', 'name', 'brand', 'model', 'serial', 'purchaseDate', 'warrantyEnd', 'price', 'store', 'notes', 'state', 'retiredDate', 'category'],
   belongings: ['locationIds', 'room', 'name', 'qty', 'value', 'purchaseDate', 'serial', 'notes'],
   checks: ['key', 'done'],
@@ -287,6 +288,7 @@ async function localApi(method, url, body, raw) {
     parentId: v => (typeof v === 'string' && HEXID.test(v) ? v : ''),
     applianceId: v => (typeof v === 'string' && HEXID.test(v) ? v : ''),
     state: v => (v === 'retired' ? 'retired' : 'active'),
+    budgetLines: v => (Array.isArray(v) ? v.filter(x => x && /^[a-z]{2,20}$/.test(x.type)).map(x => ({ type: x.type, amount: Math.max(0, Math.round((+x.amount || 0) * 100) / 100) })).filter(x => x.amount > 0).slice(0, 12) : []),
     priority: v => (HLSchedule.PRIORITIES.includes(v) ? v : 'normal'),
     intervalDays: v => { const n = parseInt(v, 10); return n > 0 && n <= 3650 ? String(n) : ''; },
     remindDays: v => (v === '' || v == null ? '' : Math.min(90, Math.max(0, parseInt(v, 10) || 0))),
@@ -694,7 +696,7 @@ function doneForm(t) {
 function recordForm(areaId, r, preset) {
   r = r || preset || {};
   const projOpts = '<option value="">None</option>' + S.projects.filter(p => p.status !== 'done' || p.id === r.projectId).map(p => `<option value="${p.id}"${r.projectId === p.id ? ' selected' : ''}>${esc(p.title)}</option>`).join('');
-  sheet(`<h3>${r.id ? 'Edit entry' : 'Log work'}</h3>
+  sheet(`<h3>${r.id ? 'Edit entry' : (r.heading || 'Log work')}</h3>
     <label>Type</label><div class="chips" id="types">${Object.entries(REC_TYPES).map(([k, v]) => '<span class="chip' + ((r.type || 'maintenance') === k ? ' on' : '') + '" data-t="' + k + '">' + v + '</span>').join('')}</div>
     <label>What was done</label><input name="title" value="${esc(r.title)}" placeholder="e.g. Replaced water heater">
     <label>Date</label><input type="date" name="date" value="${esc(r.date || today())}">
@@ -944,11 +946,11 @@ function renderSettings() {
 const SECTIONS = [
   { v: 'home', i: '📊', t: 'Dashboard' }, { v: 'myhome', i: '🏡', t: 'My Home' }, { v: 'maintenance', i: '🔧', t: 'Maintenance' }, { v: 'appliances', i: '🔌', t: 'Appliances & Systems' },
   { v: 'projects', i: '🏗️', t: 'Projects' }, { v: 'belongings', i: '🛋️', t: 'Inventory' }, { v: 'docs', i: '📁', t: 'Documents' },
-  { v: 'report', i: '📄', t: 'Reports' }, { v: 'settings', i: '⚙️', t: 'Settings' },
+  { v: 'expenses', i: '💵', t: 'Expenses' }, { v: 'report', i: '📄', t: 'Reports' }, { v: 'settings', i: '⚙️', t: 'Settings' },
 ];
 const ROOTS = [...SECTIONS.map(x => x.v), 'search'];
 const SECTION_OF = { task: 'maintenance', equipment: 'appliances', labels: 'appliances', location: 'myhome', area: 'myhome', info: 'myhome', project: 'projects', warranties: 'appliances', season: 'home', search: 'home' };
-const TITLES = { task: 'Task', maintenance: 'Maintenance', equipment: 'Appliance or system', labels: 'Labels', location: 'Place', home: 'Dashboard', myhome: 'My Home', docs: 'Documents', search: 'Search', settings: 'Settings', info: 'Home info', projects: 'Projects', report: 'Reports', appliances: 'Appliances & Systems', warranties: 'Warranties', belongings: 'Inventory', season: 'This season' };
+const TITLES = { expenses: 'Expenses', task: 'Task', maintenance: 'Maintenance', equipment: 'Appliance or system', labels: 'Labels', location: 'Place', home: 'Dashboard', myhome: 'My Home', docs: 'Documents', search: 'Search', settings: 'Settings', info: 'Home info', projects: 'Projects', report: 'Reports', appliances: 'Appliances & Systems', warranties: 'Warranties', belongings: 'Inventory', season: 'This season' };
 const sectionOf = n => SECTION_OF[n] || n;
 function viewTitle(v) {
   if (v.name === 'area') return (areaOf(v.id) || {}).name || 'Area';
@@ -1012,7 +1014,7 @@ function render() {
   $('#title').textContent = viewTitle(view);
   const app = $('#app');
   const scroll = window.scrollY;
-  app.innerHTML = { home: renderDashboard, myhome: renderMyHome, location: renderLocation, equipment: renderEquipment, maintenance: renderMaintenance, task: renderTask, labels: renderLabels, area: renderArea, docs: renderDocs, search: renderSearch, settings: renderSettings, info: renderInfo, projects: renderProjects, project: renderProject, report: renderReport, appliances: renderAppliances, warranties: renderWarranties, belongings: renderBelongings, season: renderSeason }[view.name]();
+  app.innerHTML = { home: renderDashboard, myhome: renderMyHome, location: renderLocation, equipment: renderEquipment, maintenance: renderMaintenance, expenses: renderExpenses, task: renderTask, labels: renderLabels, area: renderArea, docs: renderDocs, search: renderSearch, settings: renderSettings, info: renderInfo, projects: renderProjects, project: renderProject, report: renderReport, appliances: renderAppliances, warranties: renderWarranties, belongings: renderBelongings, season: renderSeason }[view.name]();
   if (view.name === 'search') { runSearch(view.q || ''); $('#q').oninput = e => { view.q = e.target.value; runSearch(view.q); }; $('#q').focus(); }
   if (view.name === 'settings') mountSettings();
   window.scrollTo(0, scroll);
