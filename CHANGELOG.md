@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.4.0
+**Inventory, Documents and phone notifications.**
+- **Inventory:** every item can have a category (Electronics, Furniture, Jewelry & valuables, Tools…) and a condition. The screen shows insurance readiness (how many items have a photo, a value, a receipt), groups by room or by category, and filters to items that still need a photo or a value. The CSV export gains Category, Condition, Photos and Receipt columns, and the printed report shows category and condition.
+- **Document library:** search box, category chips, and filters for *Expiring* (within 60 days) and *Not filed to anything*. Each document says where it is filed (appliance, item, project, work entry, place or area).
+- **Phone reminders (Android):** Settings → Reminders on this phone. One notification a day at the hour you choose, even with the app closed, for tasks coming up, due or overdue (overdue repeats weekly), and documents and warranties ending within 30 days. Respects snooze and each task's own lead time. Nothing leaves the phone. Android asks for notification permission the first time you turn it on. Reminders are re-armed after a restart or an app update.
+
 ## 2.3.0
 **Expenses** and **project budgets**.
 - **Expenses section:** every cost you have recorded in one place, with year and type filters, monthly bars, "where it went" by type, place, appliance/system, project or vendor, the entries themselves, **Add expense**, and CSV export. No separate database: an expense is a history entry with a cost, so totals always match equipment pages, project budgets and reports. Skipped tasks never count.

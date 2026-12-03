@@ -56,3 +56,8 @@ All endpoints are under `/api`, JSON in and out. If `HOMELOGGER_PASSWORD` is set
 - There is no expenses collection: an expense is a `records` entry with a positive `cost` (skipped entries have none). `records.type` is one of `maintenance, repair, upgrade, supplies, service, other`.
 - `projects.budgetLines`: `[{ type, amount }]` (type a lowercase word, amount ≥ 0 with 2 decimals, at most 12; zero or invalid lines are dropped). When present, the project budget is their sum; otherwise `budget` is used.
 - The Expenses screen exports CSV in the browser (`Date, Type, What, Vendor, Cost, Place, Appliance / system, Project, Notes`).
+
+## Inventory and library (2.4)
+- `belongings` add `itemType` (`Electronics, Furniture, Appliances, Kitchenware, Jewelry & valuables, Tools, Clothing, Art & decor, Sports & outdoor, Other`, else `""`) and `condition` (`new|good|fair|poor`, else `""`).
+- The document library filters (search, expiring, not filed) are computed in the app from existing `documents` fields; no new API.
+- Android only: the page calls `AndroidBridge.setReminders(json)` with `{ on, hour, lead, items: [{ id, k: 't'|'d'|'w', t, d, q?, l? }] }` whenever data loads; `Reminders.java` shows the daily notification.

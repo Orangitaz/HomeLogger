@@ -95,9 +95,10 @@ document.addEventListener('click', async e => {
   }
 });
 
-// ----- Reminders (server only; the phone app gets native notifications in a later release) -----
+// ----- Reminders (server only; the phone app has its own, see notify.js) -----
 function remindersCard() {
-  if (LOCAL) return '<h2>Reminders</h2><div class="card"><p class="small" style="margin:0">Reminders are sent by your HomeLogger server (ntfy or a webhook). Notifications on this phone are planned for a later release; until then, open the Maintenance section to see what is due.</p></div>';
+  if (LOCAL && typeof NOTIFY === 'function' && NOTIFY()) return '';
+  if (LOCAL) return '<h2>Reminders</h2><div class="card"><p class="small" style="margin:0">Reminders are sent by your HomeLogger server (ntfy or a webhook). This version of the app cannot show notifications itself; open the Maintenance section to see what is due.</p></div>';
   const r = S.settings.reminders || {}, n = r.ntfy || {};
   return `<h2>Reminders</h2><div class="card" id="remCard"><p class="small" style="margin-top:0">One message a day with what is coming up, due or overdue (overdue repeats weekly), plus documents and warranties ending within 30 and 7 days. Secrets are stored on the server and never shown again.</p>
     <label>ntfy server</label><input id="rnServer" placeholder="https://ntfy.sh" value="${esc(n.server || '')}" autocapitalize="off">

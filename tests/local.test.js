@@ -35,6 +35,15 @@ describe('phone (local) mode', () => {
     await call('DELETE', '/api/records/' + r.id); await call('DELETE', '/api/projects/' + p.id);
   });
 
+  test('inventory categories and the document library work on the phone', async () => {
+    const b = await call('POST', '/api/belongings', { name: 'Drill', itemType: 'Tools', condition: 'poor' });
+    assert.deepEqual([b.itemType, b.condition], ['Tools', 'poor']);
+    assert.equal((await call('PUT', '/api/belongings/' + b.id, { itemType: 'nope' })).itemType, '');
+    await page.evaluate(async () => { await load(); view = { name: 'docs' }; render(); });
+    assert.match(await page.innerText('#app'), /documents/);
+    await call('DELETE', '/api/belongings/' + b.id);
+  });
+
   test('places, links, validation, cascade and task history all work on the phone', async () => {
     const h = await call('POST', '/api/locations', { name: 'House', kind: 'building' });
     const r = await call('POST', '/api/locations', { name: 'Den', kind: 'room', parentId: h.id });

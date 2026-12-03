@@ -260,6 +260,9 @@ const ROOM_DEFAULTS = ['Living room', 'Kitchen', 'Dining room', 'Bedroom', 'Bath
 const belQty = b => Math.max(1, parseInt(b.qty, 10) || 1);
 const belTotal = b => num(b.value) * belQty(b);
 const belPhotos = b => S.documents.filter(d => d.belongingId === b.id);
+const ITEM_TYPES = ['Electronics','Furniture','Appliances','Kitchenware','Jewelry & valuables','Tools','Clothing','Art & decor','Sports & outdoor','Other'], CONDITIONS = ['new','good','fair','poor'];
+const belHasPhoto = b => belPhotos(b).some(d => (d.mime || '').startsWith('image/'));
+const belHasReceipt = b => belPhotos(b).some(d => d.category === 'Receipt');
 const roomsUsed = () => [...new Set(S.belongings.map(b => b.room || 'Other'))];
 function belRow(b) {
   const ph = belPhotos(b).find(d => (d.mime || '').startsWith('image/'));
@@ -270,9 +273,15 @@ function renderBelongings() {
   const total = S.belongings.reduce((s, b) => s + belTotal(b), 0), n = S.belongings.reduce((s, b) => s + belQty(b), 0);
   let h = `<div class="card" style="margin:0 0 8px"><div class="two"><div><div class="small">Items</div><div class="big2">${n}</div></div><div><div class="small">Estimated value</div><div class="big2">${money(total)}</div></div></div>
     <div class="actions" style="margin-bottom:0"><button class="btn sec sm" id="expBel">⬇️ Export spreadsheet (CSV)</button><button class="btn sec sm" data-go="report" data-inv="1">📄 Add to report</button></div></div>`;
-  const rooms = roomsUsed().sort((a, b) => a.localeCompare(b));
+  const withPhoto = S.belongings.filter(belHasPhoto).length, withVal = S.belongings.filter(b => num(b.value) > 0).length, nb = S.belongings.length;
+  h += `<div class="small" id="belCover" style="margin:0 2px 8px">Insurance readiness: ${withPhoto} of ${nb} items have a photo · ${withVal} of ${nb} have a value · ${S.belongings.filter(belHasReceipt).length} have a receipt</div>`;
+  const bg = view.bg || 'room', bf = view.bf || 'all';
+  h += '<div class="chips">' + [['room', 'By room'], ['type', 'By category']].map(([k, l]) => `<span class="chip ${bg === k ? 'on' : ''}" data-bg="${k}">${l}</span>`).join('') + '<span style="width:12px"></span>' + [['all', 'All'], ['nophoto', 'Needs photo'], ['noval', 'No value']].map(([k, l]) => `<span class="chip ${bf === k ? 'on' : ''}" data-bf="${k}">${l}</span>`).join('') + '</div>';
+  const shown = S.belongings.filter(b => bf === 'all' || (bf === 'nophoto' && !belHasPhoto(b)) || (bf === 'noval' && !(num(b.value) > 0)));
+  const keyOf = b => bg === 'type' ? (b.itemType || 'Uncategorized') : (b.room || 'Other');
+  const rooms = [...new Set(shown.map(keyOf))].sort((a, b) => a.localeCompare(b));
   for (const r of rooms) {
-    const list = S.belongings.filter(b => (b.room || 'Other') === r).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+    const list = shown.filter(b => keyOf(b) === r).sort((a, b) => String(a.name).localeCompare(String(b.name)));
     const sub = list.reduce((s, b) => s + belTotal(b), 0);
     h += `<h2>${esc(r)}${sub ? ' · ' + money(sub) : ''}</h2>` + list.map(belRow).join('');
   }
@@ -285,6 +294,7 @@ function belongingForm(b, preset) {
     <label>Room</label><input name="room" value="${esc(b.room)}" placeholder="e.g. Living room"><div class="chips" id="rq">${rooms.map(r => `<span class="chip">${esc(r)}</span>`).join('')}</div>
     <label>Item</label><input name="name" value="${esc(b.name)}" placeholder="e.g. 65-inch TV, Laptop, Wedding ring">${BARCODE() ? '<button type="button" class="btn sec sm" id="scanBc" style="margin-top:6px">📷 Scan barcode</button><div class="small" id="bcNote">The barcode number is sent to upcitemdb.com to look up the product name.</div>' : ''}
     <div class="two"><div><label>How many</label><input name="qty" inputmode="numeric" value="${esc(b.qty || 1)}"></div><div><label>Value each (optional)</label><input name="value" inputmode="decimal" value="${b.value ? esc(b.value) : ''}" placeholder="0.00"></div></div>
+    <div class="two"><div style="flex:1"><label>Category</label><select name="itemType"><option value="">—</option>${ITEM_TYPES.map(t => `<option${b.itemType === t ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></div><div style="flex:1"><label>Condition</label><select name="condition"><option value="">—</option>${CONDITIONS.map(t => `<option value="${t}"${b.condition === t ? ' selected' : ''}>${t[0].toUpperCase() + t.slice(1)}</option>`).join('')}</select></div></div>
     <label>Bought on (optional)</label><input type="date" name="purchaseDate" value="${esc(b.purchaseDate)}">
     <label>Model / serial (optional)</label><input name="serial" value="${esc(b.serial)}">
     <label>Notes</label><textarea name="notes">${esc(b.notes)}</textarea>
@@ -318,7 +328,7 @@ function belongingForm(b, preset) {
     const save = again => async () => {
       const name = val(el, 'name'); if (!name) return toast('What is it?');
       const room = val(el, 'room') || 'Other';
-      const body = { room, name, qty: Math.max(1, parseInt(val(el, 'qty'), 10) || 1), value: val(el, 'value') ? num(val(el, 'value')) : '', purchaseDate: val(el, 'purchaseDate'), serial: val(el, 'serial'), notes: val(el, 'notes') };
+      const body = { room, name, qty: Math.max(1, parseInt(val(el, 'qty'), 10) || 1), value: val(el, 'value') ? num(val(el, 'value')) : '', purchaseDate: val(el, 'purchaseDate'), serial: val(el, 'serial'), notes: val(el, 'notes'), itemType: val(el, 'itemType'), condition: val(el, 'condition') };
       el.querySelectorAll('button').forEach(x => x.disabled = true);
       const rec = b.id ? await api('PUT', '/api/belongings/' + b.id, body) : await api('POST', '/api/belongings', body);
       const fi = el.querySelector('[name=file]');
@@ -347,9 +357,9 @@ function belongingView(b) {
 const csvCell = v => { v = String(v == null ? '' : v); if (/^[=+@\t\r]|^-(?![0-9.]+$)/.test(v)) v = "'" + v; // stop spreadsheet apps treating text as a formula
   return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
 function belongingsCsv() {
-  const rows = [['Room', 'Item', 'Quantity', 'Value each', 'Total value', 'Bought', 'Model / serial', 'Notes']];
+  const rows = [['Room', 'Item', 'Category', 'Condition', 'Quantity', 'Value each', 'Total value', 'Bought', 'Model / serial', 'Photos', 'Receipt', 'Notes']];
   for (const b of S.belongings.slice().sort((a, c) => (a.room || '').localeCompare(c.room || '') || String(a.name).localeCompare(String(c.name))))
-    rows.push([b.room || 'Other', b.name, belQty(b), num(b.value) || '', num(b.value) ? belTotal(b).toFixed(2) : '', b.purchaseDate || '', b.serial || '', b.notes || '']);
+    rows.push([b.room || 'Other', b.name, b.itemType || '', b.condition || '', belQty(b), num(b.value) || '', num(b.value) ? belTotal(b).toFixed(2) : '', b.purchaseDate || '', b.serial || '', belPhotos(b).filter(d => (d.mime || '').startsWith('image/')).length, belHasReceipt(b) ? 'Yes' : '', b.notes || '']);
   return rows.map(r => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }
 function saveTextFile(name, mime, text) {
@@ -366,7 +376,7 @@ function reportInventory(o) {
     const sub = list.reduce((s, b) => s + belTotal(b), 0);
     h += `<h3>${esc(r)}${o.costs && sub ? ' <span class="small">· ' + money(sub) + '</span>' : ''}</h3><table>` + list.map(b => {
       const imgs = o.photos ? belPhotos(b).filter(d => (d.mime || '').startsWith('image/')) : [];
-      return `<tr><td><b>${esc(b.name)}</b>${belQty(b) > 1 ? ' × ' + belQty(b) : ''}${b.serial ? '<br>' + esc(b.serial) : ''}${b.notes ? '<br>' + esc(b.notes) : ''}${imgs.length ? '<div class="rimgs">' + imgs.map(d => `<img src="${fileUrl(d.fileId)}">`).join('') + '</div>' : ''}</td>${o.costs ? `<td class="nw r">${num(b.value) ? money(belTotal(b)) : ''}</td>` : ''}</tr>`;
+      return `<tr><td><b>${esc(b.name)}</b>${belQty(b) > 1 ? ' × ' + belQty(b) : ''}${b.itemType || b.condition ? '<br><span class="small">' + esc([b.itemType, b.condition].filter(Boolean).join(' · ')) + '</span>' : ''}${b.serial ? '<br>' + esc(b.serial) : ''}${b.notes ? '<br>' + esc(b.notes) : ''}${imgs.length ? '<div class="rimgs">' + imgs.map(d => `<img src="${fileUrl(d.fileId)}">`).join('') + '</div>' : ''}</td>${o.costs ? `<td class="nw r">${num(b.value) ? money(belTotal(b)) : ''}</td>` : ''}</tr>`;
     }).join('') + '</table>';
   }
   return h;

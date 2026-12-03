@@ -181,6 +181,8 @@ main .fab{display:none!important}
 <script src="equipment.js"></script>
 <script src="maintenance.js"></script>
 <script src="expenses.js"></script>
+<script src="library.js"></script>
+<script src="notify.js"></script>
 <script src="add.js"></script>
 <script>
 'use strict';
@@ -207,7 +209,7 @@ async function remoteApi(method, url, body, raw) {
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.statusText);
   return r.json();
 }
-async function load() { S = await api('GET', '/api/all'); }
+async function load() { S = await api('GET', '/api/all'); if (typeof pushReminders === 'function') pushReminders(); }
 const api = (m, u, b, ...rest) => (LOCAL ? localApi : remoteApi)(m, u, ctxBody(m, u, b), ...rest);
 
 // ---------- Standalone (Android) storage: IndexedDB ----------
@@ -234,7 +236,7 @@ const LKEYS = {
   facts: ['locationIds', 'category', 'title', 'value', 'notes'],
   projects: ['locationIds', 'areaId', 'title', 'status', 'notes', 'startDate', 'endDate', 'budget', 'budgetLines', 'checklist'],
   appliances: ['locationIds', 'areaId', 'name', 'brand', 'model', 'serial', 'purchaseDate', 'warrantyEnd', 'price', 'store', 'notes', 'state', 'retiredDate', 'category'],
-  belongings: ['locationIds', 'room', 'name', 'qty', 'value', 'purchaseDate', 'serial', 'notes'],
+  belongings: ['locationIds', 'room', 'name', 'qty', 'value', 'purchaseDate', 'serial', 'notes', 'itemType', 'condition'],
   checks: ['key', 'done'],
 };
 const EMPTY_DB = () => ({ schemaVersion: HLCore.SCHEMA_VERSION, locations: [], areas: [], tasks: [], records: [], documents: [], facts: [], projects: [], appliances: [], belongings: [], checks: [], deleted: [], settings: { webhook: '' } });
@@ -289,6 +291,8 @@ async function localApi(method, url, body, raw) {
     applianceId: v => (typeof v === 'string' && HEXID.test(v) ? v : ''),
     state: v => (v === 'retired' ? 'retired' : 'active'),
     budgetLines: v => (Array.isArray(v) ? v.filter(x => x && /^[a-z]{2,20}$/.test(x.type)).map(x => ({ type: x.type, amount: Math.max(0, Math.round((+x.amount || 0) * 100) / 100) })).filter(x => x.amount > 0).slice(0, 12) : []),
+    itemType: v => (['Electronics','Furniture','Appliances','Kitchenware','Jewelry & valuables','Tools','Clothing','Art & decor','Sports & outdoor','Other'].includes(v) ? v : ''),
+    condition: v => (['new','good','fair','poor'].includes(v) ? v : ''),
     priority: v => (HLSchedule.PRIORITIES.includes(v) ? v : 'normal'),
     intervalDays: v => { const n = parseInt(v, 10); return n > 0 && n <= 3650 ? String(n) : ''; },
     remindDays: v => (v === '' || v == null ? '' : Math.min(90, Math.max(0, parseInt(v, 10) || 0))),
@@ -888,17 +892,42 @@ function docRow(d) {
   const a = areaOf(d.areaId);
   const ex = d.expires ? dueInfo(d.expires) : null;
   return `<div class="row" data-doc="${d.id}">${isImg ? '<img class="thumb" loading="lazy" src="' + fileUrl(d.fileId) + '">' : '<div class="thumb">' + ((d.mime || '').includes('pdf') ? '📕' : '📄') + '</div>'}
-    <div class="grow"><div class="t">${esc(d.title)}</div><div class="s">${esc(d.category || '')}${a ? ' · ' + esc(a.name) : ''}${d.size ? ' · ' + (d.size > 1e6 ? (d.size / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(d.size / 1e3)) + ' KB') : ''}</div></div>
+    <div class="grow"><div class="t">${esc(d.title)}</div><div class="s">${esc(d.category || '')}${docWhere(d) ? ' · ' + esc(docWhere(d)) : a ? ' · ' + esc(a.name) : ''}${d.size ? ' · ' + (d.size > 1e6 ? (d.size / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(d.size / 1e3)) + ' KB') : ''}</div></div>
     ${ex ? '<span class="pill ' + (ex.n < 0 ? 'bad' : ex.cls) + '">' + (ex.n < 0 ? 'Expired' : 'Until ' + fmt(d.expires)) + '</span>' : ''}</div>`;
 }
 
+// What a document belongs to, in words: the item, project, place... it is filed under.
+function docWhere(d) {
+  const n = [];
+  const ap = d.applianceId && S.appliances.find(x => x.id === d.applianceId); if (ap) n.push(ap.name);
+  const bl = d.belongingId && S.belongings.find(x => x.id === d.belongingId); if (bl) n.push(bl.name);
+  const pr = d.projectId && S.projects.find(x => x.id === d.projectId); if (pr) n.push(pr.title);
+  const rc = d.recordId && S.records.find(x => x.id === d.recordId); if (rc) n.push(rc.title);
+  if (typeof locNames === 'function' && (d.locationIds || []).length) n.push(...locNames(d.locationIds));
+  const ar = areaOf(d.areaId); if (ar) n.push(ar.name);
+  return n.slice(0, 3).join(', ');
+}
+const docLinked = d => !!(d.applianceId || d.belongingId || d.projectId || d.recordId || d.factId || d.areaId || (d.locationIds || []).length);
+function docList() {
+  const cat = view.cat || 'all', f = view.df || 'all', q = (view.dq || '').toLowerCase().trim();
+  const soon = d => d.expires && days(d.expires) <= 60;
+  return S.documents.filter(d => (cat === 'all' || d.category === cat)
+      && (f === 'all' || (f === 'expiring' && soon(d)) || (f === 'unlinked' && !docLinked(d)))
+      && (!q || [d.title, d.category, d.notes, d.fileName, docWhere(d)].some(x => String(x || '').toLowerCase().includes(q))))
+    .sort((x, y) => f === 'expiring' ? String(x.expires).localeCompare(String(y.expires)) : x.createdAt < y.createdAt ? 1 : -1);
+}
+function docListHtml() {
+  const list = docList();
+  return (list.length ? list.map(docRow).join('') : '<div class="empty"><div class="big">📁</div><p>' + (S.documents.length ? 'No documents match.' : 'Your home document library.<br>Deed, insurance, permits, inspection reports, receipts.') + '</p></div>');
+}
 function renderDocs() {
-  const cat = view.cat || 'all';
+  const cat = view.cat || 'all', f = view.df || 'all';
   const cats = ['all', ...DOC_CATS.filter(c => S.documents.some(d => d.category === c))];
-  const list = S.documents.filter(d => cat === 'all' || d.category === cat).sort((x, y) => x.createdAt < y.createdAt ? 1 : -1);
-  return '<div class="chips">' + cats.map(c => `<span class="chip ${cat === c ? 'on' : ''}" data-cat="${c}">${c === 'all' ? 'All' : c}</span>`).join('') + '</div>' +
-    (list.length ? list.map(docRow).join('') : '<div class="empty"><div class="big">📁</div><p>Your home document library.<br>Deed, insurance, permits, inspection reports, receipts.</p></div>') +
-    '<button class="fab" id="fabDoc">+</button>';
+  const nExp = S.documents.filter(d => d.expires && days(d.expires) <= 60).length, nUn = S.documents.filter(d => !docLinked(d)).length;
+  return `<input id="dq" type="search" placeholder="Search documents…" value="${esc(view.dq || '')}" style="margin-bottom:8px">`
+    + '<div class="chips">' + cats.map(c => `<span class="chip ${cat === c ? 'on' : ''}" data-cat="${c}">${c === 'all' ? 'All' : c}</span>`).join('') + '</div>'
+    + '<div class="chips">' + [['all', 'Everything'], ['expiring', 'Expiring (' + nExp + ')'], ['unlinked', 'Not filed to anything (' + nUn + ')']].map(([k, l]) => `<span class="chip ${f === k ? 'on' : ''}" data-df="${k}">${l}</span>`).join('') + '</div>'
+    + `<div class="small" id="docCount" style="margin:0 2px 6px">${docList().length} of ${S.documents.length} documents</div><div id="docList">${docListHtml()}</div><button class="fab" id="fabDoc">+</button>`;
 }
 
 function renderSearch() {
@@ -938,7 +967,7 @@ function renderSettings() {
     <div class="actions"><button class="btn" id="syGo">${syncCfg() ? 'Save & sync now' : 'Connect & sync'}</button>${syncCfg() ? '<button class="btn sec" id="syOff">Turn off</button>' : ''}</div>
     <p class="small" id="syncStatus" style="margin-bottom:0">${esc(syncText())}</p></div>`;
   const alerts = remindersCard();
-  return upd + sync + backup + alerts + `<h2>Appearance</h2><div class="card"><select id="theme"><option value="dark">Dark</option><option value="light">Light</option><option value="system">Match my device</option></select></div>
+  return upd + sync + (typeof notifyCardHtml === 'function' ? notifyCardHtml() : '') + backup + alerts + `<h2>Appearance</h2><div class="card"><select id="theme"><option value="dark">Dark</option><option value="light">Light</option><option value="system">Match my device</option></select></div>
     <h2>About</h2><div class="small" id="ver">HomeLogger ${LOCAL ? esc(APP_VERSION) : ''}</div>`;
 }
 

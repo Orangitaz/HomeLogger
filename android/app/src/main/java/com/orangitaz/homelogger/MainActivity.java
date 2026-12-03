@@ -10,6 +10,7 @@ import android.content.pm.ResolveInfo;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.print.PrintAttributes;
 import android.print.PrintManager;
@@ -489,6 +490,29 @@ public class MainActivity extends Activity {
                 ocrDone(id, "", String.valueOf(e.getMessage()));
             }
         }
+
+        // Reminder notifications (see Reminders.java). The page sends its dates; the phone does the rest.
+        @JavascriptInterface
+        public void setReminders(String json) { Reminders.save(getApplicationContext(), json); }
+
+        @JavascriptInterface
+        public String notifyState() {
+            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) return "ask";
+            return Reminders.allowed(getApplicationContext()) ? "ok" : "blocked";
+        }
+
+        @JavascriptInterface
+        public void askNotifyPermission() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    if (Build.VERSION.SDK_INT >= 33) requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 77);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void testNotification() { Reminders.post(getApplicationContext(), "HomeLogger", "Reminders are working on this phone."); }
 
         // Barcode scanner: Google's scanner screen (from Play services) returns the code; the page looks the product up.
         @JavascriptInterface
