@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.7.0
+**Reports hub + Settings security pass.**
+- Reports is now a hub of printable reports, each with Print and CSV: Home binder, Maintenance, Costs by year, Appliance & systems register, Insurance inventory, Projects (budget vs actual), Contact directory.
+- Settings → **Security & activity** (server): password status, latest backup, recent activity in plain words, and **Check my data** (read-only; finds links to things that no longer exist).
+
 ## 2.6.0
 **Home Assistant (optional).** See `docs/HOME_ASSISTANT.md`.
 - Settings → Home Assistant: address, long-lived token, **Test connection** (shows the HA version, and gives plain messages for a wrong token or an unreachable address).

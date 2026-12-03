@@ -624,6 +624,20 @@ const server = http.createServer(async (req, res) => {
     if (a === 'version') return send(res, 200, { version: VERSION, schemaVersion: SCHEMA_VERSION, auth: !!PASSWORD });
     if (a === 'audit' && req.method === 'GET') return send(res, 200, readAudit(Math.min(1000, parseInt(url.searchParams.get('limit') || '200', 10) || 200)));
     if (a === 'backups' && req.method === 'GET') return send(res, 200, listBackups());
+    // Read-only health check: finds links pointing at things that no longer exist. Changes nothing.
+    if (a === 'check' && req.method === 'GET') {
+      const ids = c => new Set((db[c] || []).map(x => x.id));
+      const L = ids('locations'), A = ids('appliances'), P = ids('projects'), C = ids('contacts'), T = ids('tasks');
+      const issues = [];
+      const chk = (col, field, set, label) => { const n = (db[col] || []).filter(x => x[field] && !set.has(x[field])).length; if (n) issues.push(n + ' ' + col + ' point at a missing ' + label); };
+      chk('tasks', 'locationId', L, 'place'); chk('tasks', 'applianceId', A, 'appliance'); chk('tasks', 'contactId', C, 'contact');
+      chk('records', 'taskId', T, 'task'); chk('records', 'contactId', C, 'contact'); chk('records', 'projectId', P, 'project');
+      chk('projects', 'contactId', C, 'contact'); chk('appliances', 'locationId', L, 'place'); chk('appliances', 'contactId', C, 'contact');
+      const missing = (db.documents || []).filter(d => d.fileId && !fileExists(d.fileId)).length;
+      if (missing) issues.push(missing + ' documents have no file on disk');
+      const counts = {}; for (const k of COLS_ALL) counts[k] = (db[k] || []).length;
+      return send(res, 200, { ok: !issues.length, issues, counts });
+    }
 
     if (a === 'all' && req.method === 'GET') return send(res, 200, Object.assign({}, db, { deleted: undefined, reminderLog: undefined, settings: publicSettings() }));
 

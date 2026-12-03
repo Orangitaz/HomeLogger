@@ -352,6 +352,8 @@ function wireScan(el, fill) {
 
 // ---------- History report (print / save as PDF) ----------
 function renderReport() {
+  if (!view.rep) return renderReportHub();
+  if (view.rep.kind && view.rep.kind !== 'binder') return renderReportKind(view.rep);
   const o = view.rep = Object.assign({ area: '', photos: true, costs: true, inv: false }, view.rep);
   const areas = o.area ? S.areas.filter(a => a.id === o.area) : S.areas.slice().sort((a, b) => (a.order ?? 1e9) - (b.order ?? 1e9));
   const inScope = r => !o.area || r.areaId === o.area;

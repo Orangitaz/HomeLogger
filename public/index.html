@@ -186,6 +186,7 @@ main .fab{display:none!important}
 <script src="notify.js"></script>
 <script src="contacts.js"></script>
 <script src="ha.js"></script>
+<script src="reports.js"></script>
 <script src="add.js"></script>
 <script>
 'use strict';
@@ -989,7 +990,7 @@ function renderSettings() {
     <div class="actions"><button class="btn" id="syGo">${syncCfg() ? 'Save & sync now' : 'Connect & sync'}</button>${syncCfg() ? '<button class="btn sec" id="syOff">Turn off</button>' : ''}</div>
     <p class="small" id="syncStatus" style="margin-bottom:0">${esc(syncText())}</p></div>`;
   const alerts = remindersCard();
-  return upd + sync + (typeof notifyCardHtml === 'function' ? notifyCardHtml() : '') + backup + alerts + (typeof haSettingsCard === 'function' ? haSettingsCard() : '') + `<h2>Appearance</h2><div class="card"><select id="theme"><option value="dark">Dark</option><option value="light">Light</option><option value="system">Match my device</option></select></div>
+  return upd + sync + (typeof notifyCardHtml === 'function' ? notifyCardHtml() : '') + backup + alerts + (typeof haSettingsCard === 'function' ? haSettingsCard() : '') + (typeof securityCardHtml === 'function' ? securityCardHtml() : '') + `<h2>Appearance</h2><div class="card"><select id="theme"><option value="dark">Dark</option><option value="light">Light</option><option value="system">Match my device</option></select></div>
     <h2>About</h2><div class="small" id="ver">HomeLogger ${LOCAL ? esc(APP_VERSION) : ''}</div>`;
 }
 
@@ -1080,6 +1081,7 @@ function mountSettings() {
   th.onchange = () => { localStorage.setItem('hl-theme', th.value); applyTheme(); };
   if (typeof mountReminders === 'function') mountReminders();
   if (typeof mountHA === 'function') mountHA();
+  if (typeof mountSecurity === 'function') mountSecurity();
   const sg = $('#syGo'); if (sg) sg.onclick = async () => {
     let url = $('#syUrl').value.trim(); if (!url) return toast('Enter the server address');
     if (!/^https?:\/\//i.test(url)) url = 'http://' + url;

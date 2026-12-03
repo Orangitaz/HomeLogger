@@ -24,6 +24,7 @@ All endpoints are under `/api`, JSON in and out. If `HOMELOGGER_PASSWORD` is set
 
 ## Backup and restore
 - `GET /api/backups` → list of backups on the server.
+- `GET /api/check` → `{ok, issues[], counts}`; read-only check for links pointing at missing records or files.
 - `GET /api/backup/full` → verified `.tar.gz` (db.json, files/<id>, manifest.json with sha256 per entry).
 - `GET /api/backup` → database only JSON (older format).
 - `POST /api/restore` raw body: a full `.tar.gz` or legacy JSON. Validates everything first, makes a pre-restore backup, swaps files with rollback.
