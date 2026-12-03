@@ -632,9 +632,16 @@ function areaForm(a) {
     <label>Icon</label><div class="chips" id="icons">${ICONS.map(i => '<span class="chip' + (i === icon ? ' on' : '') + '" data-i="' + i + '">' + i + '</span>').join('')}</div>
     <label>Color</label><div class="chips" id="cols">${COLORS.map(c => '<span class="chip' + (c === color ? ' on' : '') + '" data-c="' + c + '" style="background:' + c + ';width:34px;height:28px"></span>').join('')}</div>
     <label>Cover photo (optional)</label><input type="file" name="cover" accept="image/*">
-    <div class="actions"><button class="btn sec" id="cancel">Cancel</button><button class="btn" id="ok">Save</button></div>`,
+    <div class="actions">${a.id ? '<button class="btn bad" id="delAreaBtn">Delete</button>' : ''}<button class="btn sec" id="cancel">Cancel</button><button class="btn" id="ok">Save</button></div>`,
   el => {
     el.querySelector('#cancel').onclick = el.close;
+    const dl = el.querySelector('#delAreaBtn');
+    if (dl) dl.onclick = async () => {
+      const n = { t: S.tasks.filter(x => x.areaId === a.id).length, r: S.records.filter(x => x.areaId === a.id).length, p: S.projects.filter(x => x.areaId === a.id).length, d: S.documents.filter(x => x.areaId === a.id).length };
+      const parts = [n.t && n.t + ' task(s)', n.r && n.r + ' history entr' + (n.r === 1 ? 'y' : 'ies'), n.p && n.p + ' project(s)', n.d && n.d + ' document(s)'].filter(Boolean);
+      if (!confirm('Delete "' + a.name + '"?\n\n' + (parts.length ? 'This also deletes ' + parts.join(', ') + '. Appliances and systems are kept.' : 'Nothing else is filed under it.') + '\n\nThis cannot be undone.')) return;
+      await api('DELETE', '/api/areas/' + a.id); el.close(); await load(); stack.length = 0; view = { name: 'home' }; render(); toast('Area deleted');
+    };
     const q = el.querySelector('#q');
     if (q) q.onclick = e => { if (!e.target.classList.contains('chip')) return; const n = e.target.textContent; el.querySelector('[name=name]').value = n; icon = QUICK[n]; el.querySelectorAll('#icons .chip').forEach(c => c.classList.toggle('on', c.dataset.i === icon)); };
     el.querySelector('#icons').onclick = e => { const i = e.target.dataset.i; if (!i) return; icon = i; el.querySelectorAll('#icons .chip').forEach(c => c.classList.toggle('on', c.dataset.i === i)); };
@@ -876,7 +883,7 @@ function renderArea() {
     const d = a.details || {};
     const filled = DETAIL_FIELDS.filter(([k]) => d[k]);
     h += filled.length ? '<div class="card"><dl class="kv">' + filled.map(([k, l]) => `<dt>${l}</dt><dd>${esc(d[k])}</dd>`).join('') + '</dl></div>' : '<div class="empty small">No details yet (model, serial number, install date, warranty).</div>';
-    h += '<div class="actions"><button class="btn" id="editInfo">Edit info</button><button class="btn sec" id="areaReport">📄 Report</button><button class="btn bad" id="delArea">Delete</button></div>';
+    h += '<div class="actions"><button class="btn" id="editInfo">Edit info</button><button class="btn sec" id="areaReport">📄 Report</button></div>';
   }
   return h + fab;
 }
@@ -1110,11 +1117,6 @@ document.addEventListener('click', async e => {
   if (q('#fabMenu')) return sheet(`<h3>Add</h3><div class="actions" style="flex-direction:column">
     <button class="btn" data-x="rec">🔧 Log work (maintenance, repair, upgrade)</button><button class="btn sec" data-x="task">⏰ New recurring task</button><button class="btn sec" data-x="doc">📎 Add document / receipt</button></div>`,
     s => s.onclick = ev => { const x = ev.target.dataset.x; if (!x) return; s.close(); ({ rec: () => recordForm(view.id), task: () => taskForm(view.id), doc: () => docForm(view.id) })[x](); });
-  if (q('#delArea')) {
-    const a = areaOf(view.id);
-    if (!confirm('Delete "' + a.name + '" with all its tasks, history and documents? This cannot be undone.')) return;
-    await api('DELETE', '/api/areas/' + a.id); await load(); stack.length = 0; view = { name: 'home' }; render(); return toast('Area deleted');
-  }
 });
 $('#back').onclick = () => { if (depth > 0) history.back(); else { view = { name: 'home' }; render(); } };
 $('#nav').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.v === 'more') return openMore(); navTo(b.dataset.v); };

@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.4.1
+- **Delete an area from its Edit screen** (like everything else in the app). The confirmation now says exactly what goes with it (tasks, history entries, projects, documents). The old Delete button on the area's Info tab is gone.
+
 ## 2.4.0
 **Inventory, Documents and phone notifications.**
 - **Inventory:** every item can have a category (Electronics, Furniture, Jewelry & valuables, Tools…) and a condition. The screen shows insurance readiness (how many items have a photo, a value, a receipt), groups by room or by category, and filters to items that still need a photo or a value. The CSV export gains Category, Condition, Photos and Receipt columns, and the printed report shows category and condition.
