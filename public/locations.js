@@ -105,6 +105,7 @@ function renderLocation() {
     h += `<h2>${t.icon} ${t.label} · ${items.length}</h2>` + items.slice(0, 12).map(x => locItemRow(t, x)).join('') + (items.length > 12 ? `<div class="small" style="margin:2px 2px 8px">+ ${items.length - 12} more</div>` : '');
   }
   if (!any) h += '<div class="empty small">Nothing is linked to this place yet.</div>';
+  h += haCardHtml('locations', l);
   h += `<div class="actions" style="margin-top:14px"><button class="btn" id="linkHere">🔗 Link existing items</button></div>`;
   return h;
 }

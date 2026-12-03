@@ -6,6 +6,7 @@ const crypto = require('crypto');
 const { pipeline } = require('stream/promises');
 const { Transform } = require('stream');
 const sched = require('./public/core/schedule.js');
+const HA = require('./lib/homeassistant.js');
 const core = require('./public/core/schema.js');
 const archive = require('./lib/archive');
 const { loadAndMigrate } = require('./lib/startup');
@@ -125,7 +126,7 @@ function cors(req, res) {
 const { LOCATION_LINKED, LOCATION_KINDS } = core;
 const COLLECTIONS = {
   // Places in the home: building > floor > room, plus outdoor areas. Items link to them through `locationIds`.
-  locations: ['parentId', 'kind', 'name', 'icon', 'notes', 'details', 'order'],
+  locations: ['parentId', 'kind', 'name', 'icon', 'notes', 'details', 'order', 'haEntities'],
   areas: ['name', 'icon', 'color', 'notes', 'coverId', 'details', 'order'],
   tasks: ['locationIds', 'applianceId', 'areaId', 'title', 'intervalMonths', 'intervalDays', 'nextDue', 'lastDone', 'notes', 'priority', 'estCost', 'remindDays', 'snoozedUntil', 'vendor', 'contactId'],
   records: ['locationIds', 'applianceId', 'taskId', 'contactId', 'skipped', 'areaId', 'projectId', 'type', 'date', 'title', 'vendor', 'notes', 'parts', 'cost'],
@@ -135,7 +136,7 @@ const COLLECTIONS = {
   // Upgrade projects with status, checklist and budget (before/after photos are documents with projectId)
   projects: ['locationIds', 'areaId', 'title', 'status', 'notes', 'startDate', 'endDate', 'budget', 'budgetLines', 'checklist', 'contactId'],
   // Appliance & system register (nameplate photos and manuals are documents with applianceId)
-  appliances: ['locationIds', 'areaId', 'name', 'brand', 'model', 'serial', 'purchaseDate', 'warrantyEnd', 'price', 'store', 'notes', 'state', 'retiredDate', 'category', 'contactId'],
+  appliances: ['locationIds', 'areaId', 'name', 'brand', 'model', 'serial', 'purchaseDate', 'warrantyEnd', 'price', 'store', 'notes', 'state', 'retiredDate', 'category', 'contactId', 'haEntities'],
   // Belongings inventory for insurance (photos are documents with belongingId)
   belongings: ['locationIds', 'room', 'name', 'qty', 'value', 'purchaseDate', 'serial', 'notes', 'itemType', 'condition'],
   // Seasonal checklist ticks: key = "<year>-<season>:<job>"
@@ -147,6 +148,7 @@ const COLLECTIONS = {
 function publicSettings() {
   const st = Object.assign({}, db.settings), r = st.reminders;
   st.webhookSet = !!st.webhook; delete st.webhook;
+  if (st.ha) st.ha = { url: st.ha.url || '', notify: st.ha.notify || '', tokenSet: !!st.ha.token, configured: !!(st.ha.url && st.ha.token) };
   if (r) { const n = r.ntfy || {}; st.reminders = Object.assign({}, r, { ntfy: { server: n.server || '', topic: n.topic || '', tokenSet: !!n.token } }); }
   return st;
 }
@@ -162,6 +164,11 @@ function cleanSettings(body) {
       ntfy: n ? { server: httpUrl(n.server) || 'https://ntfy.sh', topic: /^[A-Za-z0-9_-]{1,64}$/.test(n.topic || '') ? n.topic : '',
         token: n.clearToken ? '' : typeof n.token === 'string' && n.token ? n.token.slice(0, 300) : cur.token || '' } : { server: '', topic: '', token: '' },
     };
+  }
+  if (body.ha && typeof body.ha === 'object') {
+    const h = body.ha, cur = db.settings.ha || {};
+    o.ha = { url: h.url ? HA.baseUrl(h.url) : '', notify: HA.SERVICE.test(String(h.notify || '')) ? String(h.notify) : '', token: h.clearToken ? '' : typeof h.token === 'string' && h.token.trim() ? h.token.trim().slice(0, 4000) : cur.token || '' };
+    if (!h.url) o.ha.token = ''; // no address, no stored secret
   }
   if (body.dashboard && typeof body.dashboard === 'object') {
     const list = v => (Array.isArray(v) ? v.filter(x => typeof x === 'string' && /^[a-z]{2,20}$/.test(x)).slice(0, 30) : []);
@@ -185,6 +192,8 @@ const CLEAN = {
   estCost: v => (v === '' || v == null ? '' : Number.isFinite(+v) && +v >= 0 ? +v : ''),
   taskId: v => (typeof v === 'string' && HEX.test(v) ? v : ''),
   contactId: v => (typeof v === 'string' && HEX.test(v) ? v : ''),
+  // Home Assistant entities linked to a place or an appliance (read-only links; ids like sensor.garage_temperature).
+  haEntities: v => (Array.isArray(v) ? [...new Set(v.filter(x => typeof x === 'string' && HA.ENTITY.test(x)))].slice(0, 20) : []),
   favorite: v => !!v,
   phone: v => String(v || '').slice(0, 40), phone2: v => String(v || '').slice(0, 40),
   email: v => String(v || '').slice(0, 200),
@@ -487,7 +496,8 @@ function statusSummary() {
 function todayStr(off) { const d = new Date(Date.now() + (off || 0) * 864e5), p = v => String(v).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
 function remCfg() {
   const r = db.settings.reminders || {}, n = r.ntfy || {};
-  return { leadDays: Number.isInteger(r.leadDays) ? r.leadDays : 7, hour: Number.isInteger(r.hour) ? r.hour : 8, ntfy: n.topic ? n : null, webhook: db.settings.webhook || '' };
+  const ha = db.settings.ha || {};
+  return { haNotify: ha.url && ha.token && ha.notify ? { url: ha.url, token: ha.token, service: ha.notify } : null, leadDays: Number.isInteger(r.leadDays) ? r.leadDays : 7, hour: Number.isInteger(r.hour) ? r.hour : 8, ntfy: n.topic ? n : null, webhook: db.settings.webhook || '' };
 }
 // Returns the lines that should be sent today. With record=true, remembers them so they are not repeated.
 function buildReminders(today, record) {
@@ -530,6 +540,9 @@ async function sendReminder(title, text) {
       sent++;
     } catch (e) { failed++; console.warn('Reminder via ntfy failed: ' + e.message); }
   }
+  if (cfg.haNotify) {
+    try { await HA.notify(cfg.haNotify, cfg.haNotify.service, title, text); sent++; } catch (e) { failed++; console.warn('Reminder via Home Assistant failed: ' + e.message); }
+  }
   if (cfg.webhook) {
     let host = '';
     try {
@@ -538,7 +551,14 @@ async function sendReminder(title, text) {
       sent++;
     } catch (e) { failed++; console.warn('Reminder webhook to ' + host + ' failed: ' + e.message); }
   }
-  return { sent, failed, configured: !!(cfg.ntfy || cfg.webhook) };
+  return { sent, failed, configured: !!(cfg.ntfy || cfg.webhook || cfg.haNotify) };
+}
+// A few seconds of caching so a page full of linked entities makes one request to Home Assistant, not many.
+let haCache = { at: 0, key: '', data: null };
+async function haStates() {
+  const cfg = db.settings.ha || {}, key = (cfg.url || '') + '|' + (cfg.token || '');
+  if (haCache.data && haCache.key === key && Date.now() - haCache.at < 5000) return haCache.data;
+  const data = await HA.states(cfg); haCache = { at: Date.now(), key, data }; return data;
 }
 let remRunning = false;
 async function runReminders(dateOverride, force) {
@@ -546,7 +566,7 @@ async function runReminders(dateOverride, force) {
   remRunning = true;
   try {
     const cfg = remCfg(), today = dateOverride || todayStr();
-    if (!cfg.ntfy && !cfg.webhook) return { skipped: 'not configured', lines: [] };
+    if (!cfg.ntfy && !cfg.webhook && !cfg.haNotify) return { skipped: 'not configured', lines: [] };
     if (!force && (db.reminderLog.__lastRun === today || new Date().getHours() < cfg.hour)) return { skipped: 'not time' };
     const { lines, keys } = buildReminders(today, false);
     if (!lines.length) { db.reminderLog.__lastRun = today; save(); return { sent: 0, lines: [] }; }
@@ -613,6 +633,23 @@ const server = http.createServer(async (req, res) => {
       save();
       audit('settings.update', { keys: Object.keys(cleanSettings(body)) });
       return send(res, 200, publicSettings());
+    }
+
+    // ---- Home Assistant (optional). Settings hold the address and token; nothing here changes your data. ----
+    if (a === 'ha') {
+      const cfg = db.settings.ha || {};
+      const fail = e => { if (e instanceof HA.HAError) throw httpError(e.code === 502 ? 502 : e.code, e.message); throw e; };
+      if (b === 'test' && req.method === 'POST') {
+        const body = JSON.parse((await readBody(req, 1e5)).toString() || '{}');
+        // Test what is typed in the form (falling back to the saved token) without saving it.
+        const trial = { url: body.url ? HA.baseUrl(body.url) : cfg.url, token: typeof body.token === 'string' && body.token.trim() ? body.token.trim() : cfg.token };
+        try { const r = await HA.check(trial); audit('ha.test', { ok: true }); return send(res, 200, r); } catch (e) { audit('ha.test', { ok: false }); fail(e); }
+      }
+      if (b === 'entities' && req.method === 'GET') { try { return send(res, 200, { entities: await haStates() }); } catch (e) { fail(e); } }
+      if (b === 'states' && req.method === 'GET') {
+        const ids = String(new URL(req.url, 'http://x').searchParams.get('ids') || '').split(',').filter(x => HA.ENTITY.test(x)).slice(0, 60);
+        try { const all = await haStates(); return send(res, 200, { states: ids.map(id => all.find(s => s.id === id) || { id, name: id, state: 'unavailable', unit: '', missing: true }) }); } catch (e) { fail(e); }
+      }
     }
 
     if (a === 'reminders' && b === 'preview' && req.method === 'GET') return send(res, 200, { lines: buildReminders(todayStr(), false).lines });

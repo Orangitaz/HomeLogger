@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.6.0
+**Home Assistant (optional).** See `docs/HOME_ASSISTANT.md`.
+- Settings → Home Assistant: address, long-lived token, **Test connection** (shows the HA version, and gives plain messages for a wrong token or an unreachable address).
+- **Link entities** to places and appliances & systems and see their live values (temperature, door open/closed, pump on/off…). Read-only.
+- **Reminders through Home Assistant:** optional notify service, alongside ntfy and webhooks.
+- The token stays on the server: never returned by the API, never in logs or the audit trail, kept when the form field is left blank. It is only ever sent to the saved address.
+- Nothing about Home Assistant can change your maintenance history. With HA not configured nothing changes anywhere.
+
 ## 2.5.0
 **Contacts and a better Home info page.**
 - **Contacts section:** people and companies you call (name, company, what they do, phones, email, address, website, account number, notes, favorite). Search, filter by trade, tap to call, text, email, map or open the website. A contact page shows every job they did for you, total spent and last used, plus the equipment and projects they handle. Delete is in the Edit screen.

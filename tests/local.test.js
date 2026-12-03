@@ -54,6 +54,15 @@ describe('phone (local) mode', () => {
     for (const [col, x] of [['facts', f], ['documents', d], ['records', r]]) await call('DELETE', '/api/' + col + '/' + x.id);
   });
 
+  test('Home Assistant links sync as data and the phone explains HA lives on the server', async () => {
+    const x = await call('POST', '/api/appliances', { name: 'Pump', haEntities: ['switch.sump_pump', 'bad id', 'switch.sump_pump'] });
+    assert.deepEqual(x.haEntities, ['switch.sump_pump']);
+    await page.evaluate(async () => { await load(); view = { name: 'settings' }; render(); });
+    assert.match(await page.innerText('#app'), /set up on your HomeLogger server/);
+    assert.equal(await page.locator('#haCard').count(), 0);
+    await call('DELETE', '/api/appliances/' + x.id);
+  });
+
   test('places, links, validation, cascade and task history all work on the phone', async () => {
     const h = await call('POST', '/api/locations', { name: 'House', kind: 'building' });
     const r = await call('POST', '/api/locations', { name: 'Den', kind: 'room', parentId: h.id });

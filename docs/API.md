@@ -67,3 +67,6 @@ All endpoints are under `/api`, JSON in and out. If `HOMELOGGER_PASSWORD` is set
 - `contactId` on `tasks, records, projects, appliances, facts`. Deleting a contact clears the link and keeps the item. Completing a task copies its `contactId` to the history entry and fills `vendor` with the contact name when no vendor was given.
 - Schema 3 migration copies facts filed under "Contacts" into `contacts` (same id) and sets `fact.contactId`; the original facts are untouched.
 - Field cleaners are now looked up per collection (`appliances.category`), so `category` means different things on appliances, documents and facts.
+
+## Home Assistant (2.6)
+`settings.ha` is `{ url, notify, tokenSet, configured }` (the token is never returned). `PUT /api/settings { ha: { url, token?, notify, clearToken? } }` (blank `token` keeps the saved one). `POST /api/ha/test { url?, token? }` → `{ version, name, timeZone }`. `GET /api/ha/entities` → `{ entities: [{ id, name, state, unit, deviceClass, domain }] }`. `GET /api/ha/states?ids=a,b` → live states (unknown ids come back `unavailable`). `haEntities` (up to 20 entity ids) on `locations` and `appliances`. See docs/HOME_ASSISTANT.md.

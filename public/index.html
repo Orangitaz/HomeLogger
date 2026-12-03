@@ -185,6 +185,7 @@ main .fab{display:none!important}
 <script src="library.js"></script>
 <script src="notify.js"></script>
 <script src="contacts.js"></script>
+<script src="ha.js"></script>
 <script src="add.js"></script>
 <script>
 'use strict';
@@ -230,14 +231,14 @@ const idb = (() => {
 const lsave = async quiet => { await idb.put('kv', 'db', LDB); if (!quiet) { if (syncing) dirtyDuringSync = true; scheduleSync(); } };
 const rid = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), b => b.toString(16).padStart(2, '0')).join('');
 const LKEYS = {
-  locations: ['parentId', 'kind', 'name', 'icon', 'notes', 'details', 'order'],
+  locations: ['parentId', 'kind', 'name', 'icon', 'notes', 'details', 'order', 'haEntities'],
   areas: ['name', 'icon', 'color', 'notes', 'coverId', 'details', 'order'],
   tasks: ['locationIds', 'applianceId', 'areaId', 'title', 'intervalMonths', 'intervalDays', 'nextDue', 'lastDone', 'notes', 'priority', 'estCost', 'remindDays', 'snoozedUntil', 'vendor', 'contactId'],
   records: ['locationIds', 'applianceId', 'taskId', 'contactId', 'skipped', 'areaId', 'projectId', 'type', 'date', 'title', 'vendor', 'notes', 'parts', 'cost'],
   documents: ['locationIds', 'areaId', 'recordId', 'projectId', 'factId', 'applianceId', 'belongingId', 'category', 'title', 'notes', 'expires', 'fileId', 'fileName', 'mime', 'size'],
   facts: ['locationIds', 'category', 'title', 'value', 'notes', 'contactId'],
   projects: ['locationIds', 'areaId', 'title', 'status', 'notes', 'startDate', 'endDate', 'budget', 'budgetLines', 'checklist', 'contactId'],
-  appliances: ['locationIds', 'areaId', 'name', 'brand', 'model', 'serial', 'purchaseDate', 'warrantyEnd', 'price', 'store', 'notes', 'state', 'retiredDate', 'category', 'contactId'],
+  appliances: ['locationIds', 'areaId', 'name', 'brand', 'model', 'serial', 'purchaseDate', 'warrantyEnd', 'price', 'store', 'notes', 'state', 'retiredDate', 'category', 'contactId', 'haEntities'],
   belongings: ['locationIds', 'room', 'name', 'qty', 'value', 'purchaseDate', 'serial', 'notes', 'itemType', 'condition'],
   checks: ['key', 'done'],
   contacts: ['name', 'company', 'trade', 'phone', 'phone2', 'email', 'website', 'address', 'accountNo', 'favorite', 'notes'],
@@ -304,6 +305,7 @@ async function localApi(method, url, body, raw) {
     estCost: v => (v === '' || v == null ? '' : Number.isFinite(+v) && +v >= 0 ? +v : ''),
     taskId: v => (typeof v === 'string' && HEXID.test(v) ? v : ''),
     contactId: v => (typeof v === 'string' && HEXID.test(v) ? v : ''),
+    haEntities: v => (Array.isArray(v) ? [...new Set(v.filter(x => typeof x === 'string' && /^[a-z_]+\.[a-z0-9_]+$/.test(x)))].slice(0, 20) : []),
     favorite: v => !!v,
     phone: v => String(v || '').slice(0, 40), phone2: v => String(v || '').slice(0, 40),
     email: v => String(v || '').slice(0, 200),
@@ -987,7 +989,7 @@ function renderSettings() {
     <div class="actions"><button class="btn" id="syGo">${syncCfg() ? 'Save & sync now' : 'Connect & sync'}</button>${syncCfg() ? '<button class="btn sec" id="syOff">Turn off</button>' : ''}</div>
     <p class="small" id="syncStatus" style="margin-bottom:0">${esc(syncText())}</p></div>`;
   const alerts = remindersCard();
-  return upd + sync + (typeof notifyCardHtml === 'function' ? notifyCardHtml() : '') + backup + alerts + `<h2>Appearance</h2><div class="card"><select id="theme"><option value="dark">Dark</option><option value="light">Light</option><option value="system">Match my device</option></select></div>
+  return upd + sync + (typeof notifyCardHtml === 'function' ? notifyCardHtml() : '') + backup + alerts + (typeof haSettingsCard === 'function' ? haSettingsCard() : '') + `<h2>Appearance</h2><div class="card"><select id="theme"><option value="dark">Dark</option><option value="light">Light</option><option value="system">Match my device</option></select></div>
     <h2>About</h2><div class="small" id="ver">HomeLogger ${LOCAL ? esc(APP_VERSION) : ''}</div>`;
 }
 
@@ -1077,6 +1079,7 @@ function mountSettings() {
   const th = $('#theme'); th.value = localStorage.getItem('hl-theme') || 'dark';
   th.onchange = () => { localStorage.setItem('hl-theme', th.value); applyTheme(); };
   if (typeof mountReminders === 'function') mountReminders();
+  if (typeof mountHA === 'function') mountHA();
   const sg = $('#syGo'); if (sg) sg.onclick = async () => {
     let url = $('#syUrl').value.trim(); if (!url) return toast('Enter the server address');
     if (!/^https?:\/\//i.test(url)) url = 'http://' + url;

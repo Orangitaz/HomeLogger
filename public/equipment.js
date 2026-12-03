@@ -57,6 +57,7 @@ function renderEquipment() {
   h += '<h2>Timeline</h2>';
   if (tl.upcoming.length) h += '<div class="small" style="margin:0 0 4px">Coming up</div>' + tl.upcoming.map(tlRow).join('') + '<div class="small" style="margin:10px 0 4px">History</div>';
   h += tl.past.length ? tl.past.map(tlRow).join('') : '<div class="small">Nothing yet. Work you log on this item, files you add and key dates appear here.</div>';
+  h += haCardHtml('appliances', x);
   h += `<div class="actions" style="margin-top:18px"><button class="btn sec" id="eqRetire">${retired ? '↩︎ Mark as in use' : '📦 Retire (keep history)'}</button><button class="btn bad" id="eqDel">Delete</button></div>`;
   return h;
 }

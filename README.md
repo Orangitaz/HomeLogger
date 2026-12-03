@@ -28,6 +28,8 @@ Environment: `PORT` (3000), `DATA_DIR` (/data), `HOMELOGGER_PASSWORD` (optional;
 - Tests: `cd tests && npm install && npx playwright install chromium && npm test`. API reference: `docs/API.md`.
 
 ### Home Assistant / dashboards
+Optional Home Assistant integration (live sensors on places and appliances, reminders through HA): see [docs/HOME_ASSISTANT.md](docs/HOME_ASSISTANT.md).
+
 `GET /api/status` returns a small JSON summary: `overdue_tasks`, `due_soon_tasks` (next 14 days), `warranties_ending` and `documents_expiring` (next 45 days), `needs_attention` (the total), `next_task`, plus the lists behind each count. Set the container's `TZ` (for example `Pacific/Honolulu`) so "today" matches yours. If you set a password, send it with basic auth (any username).
 
 ```yaml
