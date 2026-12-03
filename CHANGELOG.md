@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.8.0
+**Areas are now places.** Data upgrade (schema 4); a verified backup named `pre-migration-v3-to-v4` is made first.
+- Each old "area" (roof, HVAC, garage…) becomes a place. If you already had a place with the same name, it is reused. Everything that was filed under the area (tasks, history, documents, projects, appliances) is now linked to that place.
+- The area's info (brand, serial…) and notes are kept as text in the place's notes; its cover photo becomes a photo in the place.
+- The old area records stay in your data as a hidden archive, so nothing is lost and a restore of the pre-upgrade backup always works.
+- Removed: the Systems & areas dashboard section, area pages, the area pickers in forms, and "System / area" in the Add menu. The home report now works by place. Suggested maintenance for an appliance is filed under that appliance.
+
 ## 2.7.0
 **Reports hub + Settings security pass.**
 - Reports is now a hub of printable reports, each with Print and CSV: Home binder, Maintenance, Costs by year, Appliance & systems register, Insurance inventory, Projects (budget vs actual), Contact directory.

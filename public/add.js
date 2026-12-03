@@ -42,7 +42,6 @@ function addSheet() {
     proj: ['🏗️ Project', () => projectForm()],
     fact: ['🆘 Home info (shutoff, breaker, paint…)', () => factForm()],
     place: ['📍 Place (room, floor, outdoor)', () => newLocationMenu(view.name === 'location' ? view.id : '')],
-    area: ['🧰 System / area (HVAC, roof…)', () => areaForm()],
     contact: ['📇 Contact (plumber, insurance…)', () => contactForm()],
   };
   const order = [c.primary, ...Object.keys(opts).filter(k => k !== c.primary)];

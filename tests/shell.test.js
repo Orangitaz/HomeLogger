@@ -13,8 +13,8 @@ describe('app shell', () => {
   let s, browser, ctx, errors, ids = {};
   before(async () => {
     s = await startServer();
-    const a = await s.api('POST', '/api/areas', { name: 'Kitchen', icon: '🍳' }); ids.area = a.id;
-    await s.api('POST', '/api/tasks', { areaId: a.id, title: 'Clean dishwasher filter', intervalMonths: '1' });
+    const a = await s.api('POST', '/api/locations', { name: 'Kitchen', icon: '🍳', kind: 'room' }); ids.area = a.id;
+    await s.api('POST', '/api/tasks', { locationIds: [a.id], title: 'Clean dishwasher filter', intervalMonths: '1' });
     const ap = await s.api('POST', '/api/appliances', { name: 'Zanussi Dishwasher', brand: 'Zanussi', model: 'ZD9' }); ids.appl = ap.id;
     await s.api('POST', '/api/projects', { title: 'Kitchen remodel', status: 'active' });
     browser = await chromium.launch();
@@ -48,25 +48,25 @@ describe('app shell', () => {
 
   test('navigation updates the address; Back and Forward work; reload and links reopen the same screen', async () => {
     await page.click('#side button[data-v=myhome]'); await page.waitForSelector('text=Kitchen');
-    await page.click('[data-area]'); await page.waitForSelector('text=1 tasks');
-    assert.match(page.url(), new RegExp('#/area/' + ids.area));
-    await page.goBack(); await page.waitForSelector('.grid');
+    await page.click('[data-loc]'); await page.waitForSelector('text=dishwasher filter');
+    assert.match(page.url(), new RegExp('#/location/' + ids.area));
+    await page.goBack(); await page.waitForSelector('[data-loc]');
     assert.match(page.url(), /#\/myhome$/);
-    await page.goForward(); await page.waitForSelector('text=1 tasks');
-    await page.reload(); await page.waitForSelector('text=1 tasks');
+    await page.goForward(); await page.waitForSelector('text=dishwasher filter');
+    await page.reload(); await page.waitForSelector('text=dishwasher filter');
     assert.equal(await page.title(), 'Kitchen · HomeLogger');
     await fresh(s.base + '/#/projects'); await page.waitForSelector('text=Kitchen remodel');
   });
 
   test('breadcrumbs show the path and each step links back', async () => {
-    await fresh(s.base + '/#/area/' + ids.area); await page.waitForSelector('#crumbs a');
+    await fresh(s.base + '/#/location/' + ids.area); await page.waitForSelector('#crumbs a');
     assert.equal((await page.locator('#crumbs').innerText()).replace(/\s+/g, ' '), 'Dashboard › My Home › Kitchen');
     await page.click('#crumbs a[data-crumb=myhome]'); await page.waitForSelector('.quick');
     assert.match(page.url(), /#\/myhome$/);
   });
 
   test('bad or unknown addresses fall back to the dashboard instead of breaking', async () => {
-    for (const h of ['#/nope', '#/area', '#/area/zzzz', '#/area/ffffffffffff', '#/project/ffffffffffff', '#garbage', '#/__proto__']) {
+    for (const h of ['#/nope', '#/area', '#/area/zzzz', '#/area/ffffffffffff', '#/location/ffffffffffff', '#/project/ffffffffffff', '#garbage', '#/__proto__']) {
       await fresh(s.base + '/' + h); await page.waitForSelector('#nav, #side');
       assert.ok(await page.locator('#app').innerText(), h);
     }

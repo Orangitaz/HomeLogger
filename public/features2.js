@@ -97,7 +97,6 @@ function renderWarranties() {
 
 function applianceForm(x, preset) {
   x = Object.assign({}, preset, x || {});
-  const areaOpts = '<option value="">Not linked</option>' + S.areas.map(a => `<option value="${a.id}"${(x.areaId || '') === a.id ? ' selected' : ''}>${esc(a.icon + ' ' + a.name)}</option>`).join('');
   sheet(`<h3>${x.id ? 'Edit appliance' : 'Add appliance'}</h3>
     <label>Type</label><select name="category"><option value="">Choose a type…</option>${Object.entries(APPL_CATS).map(([k, v]) => `<option value="${k}" ${(x.category || '') === k ? 'selected' : ''}>${v[0]} ${v[1]}</option>`).join('')}</select>
     <label>Name</label><input name="name" value="${esc(x.name)}" placeholder="e.g. Kitchen refrigerator"><div class="chips" id="aq"></div>
@@ -111,7 +110,6 @@ function applianceForm(x, preset) {
     <label>Price (optional)</label><input name="price" inputmode="decimal" value="${x.price ? esc(x.price) : ''}" placeholder="0.00">
     <label>Bought from</label><input name="store" value="${esc(x.store)}">
     ${contactPick(x.contactId, 'Service contact (who repairs it)')}
-    <label>Area</label><select name="area">${areaOpts}</select>
     <label>Notes</label><textarea name="notes">${esc(x.notes)}</textarea>
     <div class="actions">${x.id ? '<button class="btn bad" id="del">Delete</button>' : ''}<button class="btn sec" id="cancel">Cancel</button><button class="btn" id="ok">Save</button></div>`,
   el => {
@@ -139,7 +137,7 @@ function applianceForm(x, preset) {
     if (x.id) el.querySelector('#del').onclick = async () => { if (!confirm('Delete this appliance and its photos?')) return; await api('DELETE', '/api/appliances/' + x.id); el.close(); await load(); render(); toast('Deleted'); };
     el.querySelector('#ok').onclick = async () => {
       const name = val(el, 'name'); if (!name) return toast('Name the appliance');
-      const body = { name, category: val(el, 'category') || guessCategory(name), brand: val(el, 'brand'), model: val(el, 'model'), serial: val(el, 'serial'), purchaseDate: val(el, 'purchaseDate'), warrantyEnd: val(el, 'warrantyEnd'), price: val(el, 'price') ? num(val(el, 'price')) : '', store: val(el, 'store'), contactId: val(el, 'contactId'), areaId: val(el, 'area'), notes: val(el, 'notes') };
+      const body = { name, category: val(el, 'category') || guessCategory(name), brand: val(el, 'brand'), model: val(el, 'model'), serial: val(el, 'serial'), purchaseDate: val(el, 'purchaseDate'), warrantyEnd: val(el, 'warrantyEnd'), price: val(el, 'price') ? num(val(el, 'price')) : '', store: val(el, 'store'), contactId: val(el, 'contactId'), notes: val(el, 'notes') };
       const rec = x.id ? await api('PUT', '/api/appliances/' + x.id, body) : await api('POST', '/api/appliances', body);
       const fi = f('file');
       if (fi) { el.querySelector('#ok').disabled = true; for (const file of fi.files) await uploadDoc(file, { applianceId: rec.id, areaId: '', category: 'Photo', title: 'Nameplate' + (fi.files.length > 1 ? ' ' + file.name : '') }); }
@@ -197,34 +195,22 @@ const applTaskList = x => { const n = [x.name, x.model].join(' '); const m = APP
 function applianceTasksSheet(x) {
   const m = applTaskList(x);
   if (!m) return;
-  const have = new Set(S.tasks.map(t => String(t.title).trim().toLowerCase() + '|' + (t.areaId || '')));
+  const have = new Set(S.tasks.filter(t => t.applianceId === x.id).map(t => String(t.title).trim().toLowerCase()));
   const label = v => (INTERVALS.find(z => z[0] === v) || [v, 'Every ' + v + ' months'])[1];
-  const same = x.areaId ? null : S.areas.find(a => String(a.name).trim().toLowerCase() === String(x.name).trim().toLowerCase()); // reuse an area that already has this name
-  const pre = x.areaId || (same && same.id) || '';
-  const areaOpts = S.areas.map(a => `<option value="${a.id}"${a.id === pre ? ' selected' : ''}>${esc(a.icon + ' ' + a.name)}</option>`).join('') + `<option value="__new"${!pre ? ' selected' : ''}>＋ New area: ${esc(x.name)}</option>`;
-  sheet(`<h3>${m.icon} Maintenance for ${esc(x.name)}</h3><p class="small" style="margin-top:0">Tick the jobs you want. Each starts counting from today.</p>
-    <label>Add them to</label><select id="atArea">${areaOpts}</select>
+  sheet(`<h3>${m.icon} Maintenance for ${esc(x.name)}</h3><p class="small" style="margin-top:0">Tick the jobs you want. Each starts counting from today and is filed under this appliance.</p>
     <div id="atList" style="margin-top:8px"></div>
     <div class="actions"><button class="btn sec" id="cancel">Not now</button><button class="btn" id="atAdd">Add selected</button></div>`,
   el => {
-    const sel = el.querySelector('#atArea');
-    const draw = () => {
-      const aid = sel.value === '__new' ? '' : sel.value;
-      el.querySelector('#atList').innerHTML = m.list.map(([t, iv], i) => {
-        const dup = aid && have.has(t.toLowerCase() + '|' + aid);
-        return `<label class="pick"><input type="checkbox" data-i="${i}" ${dup ? 'disabled checked' : 'checked'}><span><b>${esc(t)}</b><span class="small"> · ${esc(label(iv))}${dup ? ' · already added' : ''}</span></span></label>`;
-      }).join('');
-    };
-    sel.onchange = draw; draw();
+    el.querySelector('#atList').innerHTML = m.list.map(([t, iv], i) => {
+      const dup = have.has(t.toLowerCase());
+      return `<label class="pick"><input type="checkbox" data-i="${i}" ${dup ? 'disabled checked' : 'checked'}><span><b>${esc(t)}</b><span class="small"> · ${esc(label(iv))}${dup ? ' · already added' : ''}</span></span></label>`;
+    }).join('');
     el.querySelector('#cancel').onclick = el.close;
     el.querySelector('#atAdd').onclick = async () => {
       const picks = [...el.querySelectorAll('#atList input:checked:not(:disabled)')].map(c => m.list[+c.dataset.i]);
       if (!picks.length) return toast('Tick at least one job');
       el.querySelector('#atAdd').disabled = true;
-      let aid = sel.value;
-      if (aid === '__new') { const a = await api('POST', '/api/areas', { name: x.name, icon: m.icon, color: '' }); aid = a.id; }
-      if (x.areaId !== aid) await api('PUT', '/api/appliances/' + x.id, { areaId: aid });
-      for (const [title, iv] of picks) await api('POST', '/api/tasks', { areaId: aid, applianceId: x.id, locationIds: (x.locationIds || []).slice(), title, intervalMonths: iv, nextDue: addMonths(today(), parseInt(iv, 10)), notes: 'For: ' + x.name + (x.model ? ' (' + x.model + ')' : '') });
+      for (const [title, iv] of picks) await api('POST', '/api/tasks', { applianceId: x.id, locationIds: (x.locationIds || []).slice(), title, intervalMonths: iv, nextDue: addMonths(today(), parseInt(iv, 10)), notes: 'For: ' + x.name + (x.model ? ' (' + x.model + ')' : '') });
       el.close(); await load(); render(); toast(picks.length + (picks.length === 1 ? ' task added' : ' tasks added'));
     };
   });

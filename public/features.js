@@ -209,11 +209,9 @@ function renderProjects() {
 function projectForm(p) {
   p = p || {};
   let status = p.status || 'planned';
-  const areaOpts = '<option value="">Whole home</option>' + S.areas.map(a => `<option value="${a.id}"${(p.areaId || '') === a.id ? ' selected' : ''}>${esc(a.icon + ' ' + a.name)}</option>`).join('');
   sheet(`<h3>${p.id ? 'Edit project' : 'New project'}</h3>
     <label>Project</label><input name="title" value="${esc(p.title)}" placeholder="e.g. Replace deck, Kitchen remodel">
     <label>Status</label><div class="chips" id="pst">${Object.entries(PSTATUS).map(([k, l]) => `<span class="chip${k === status ? ' on' : ''}" data-s="${k}">${l}</span>`).join('')}</div>
-    <label>Area</label><select name="area">${areaOpts}</select>
     <label>Start date</label><input type="date" name="start" value="${esc(p.startDate || '')}">
     <label>Finish date</label><input type="date" name="end" value="${esc(p.endDate || '')}">
     <label>Budget (optional)</label><input name="budget" inputmode="decimal" value="${p.budget ? esc(p.budget) : ''}" placeholder="0.00">
@@ -230,7 +228,7 @@ function projectForm(p) {
       const title = val(el, 'title'); if (!title) return toast('Name the project');
       const old = new Map((p.checklist || []).map(x => [x.t, x.done]));
       const checklist = val(el, 'steps').split('\n').map(x => x.trim()).filter(Boolean).map(t => ({ t, done: !!old.get(t) }));
-      const body = { title, status, contactId: val(el, 'contactId'), areaId: val(el, 'area'), startDate: val(el, 'start'), endDate: val(el, 'end'), budget: val(el, 'budget') ? num(val(el, 'budget')) : '', budgetLines: Object.keys(REC_TYPES).map(k => ({ type: k, amount: num(val(el, 'bl_' + k)) })).filter(x => x.amount > 0), notes: val(el, 'notes'), checklist };
+      const body = { title, status, contactId: val(el, 'contactId'), startDate: val(el, 'start'), endDate: val(el, 'end'), budget: val(el, 'budget') ? num(val(el, 'budget')) : '', budgetLines: Object.keys(REC_TYPES).map(k => ({ type: k, amount: num(val(el, 'bl_' + k)) })).filter(x => x.amount > 0), notes: val(el, 'notes'), checklist };
       if (status === 'done' && !body.endDate) body.endDate = today();
       const rec = p.id ? await api('PUT', '/api/projects/' + p.id, body) : await api('POST', '/api/projects', body);
       el.close(); await load();
@@ -355,8 +353,10 @@ function renderReport() {
   if (!view.rep) return renderReportHub();
   if (view.rep.kind && view.rep.kind !== 'binder') return renderReportKind(view.rep);
   const o = view.rep = Object.assign({ area: '', photos: true, costs: true, inv: false }, view.rep);
-  const areas = o.area ? S.areas.filter(a => a.id === o.area) : S.areas.slice().sort((a, b) => (a.order ?? 1e9) - (b.order ?? 1e9));
-  const inScope = r => !o.area || r.areaId === o.area;
+  const locs = (S.locations || []).slice().sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  const areas = o.area ? locs.filter(a => a.id === o.area) : locs;
+  const inLoc = (x, id) => (x.locationIds || []).includes(id);
+  const inScope = r => !o.area || inLoc(r, o.area);
   const recs = S.records.filter(inScope);
   const sp = spend(recs);
   const imgOk = d => (d.mime || '').startsWith('image/');
@@ -367,26 +367,28 @@ function renderReport() {
       ${imgs.length ? '<div class="rimgs">' + imgs.map(d => `<img src="${fileUrl(d.fileId)}">`).join('') + '</div>' : ''}${files.length ? '<div class="small">📎 ' + files.map(d => esc(d.title)).join(', ') + '</div>' : ''}</td>${o.costs ? `<td class="nw r">${recCost(r) ? money(recCost(r)) : ''}</td>` : ''}</tr>`;
   }).join('');
   const th = o.costs ? '<th>Date</th><th>Type</th><th>Work</th><th class="r">Cost</th>' : '<th>Date</th><th>Type</th><th>Work</th>';
-  let h = `<div class="noprint"><div class="card"><label style="margin-top:0">Report for</label><select id="repArea"><option value="">The whole home</option>${S.areas.map(a => `<option value="${a.id}"${o.area === a.id ? ' selected' : ''}>${esc(a.icon + ' ' + a.name)}</option>`).join('')}</select>
+  let h = `<div class="noprint"><div class="card"><label style="margin-top:0">Report for</label><select id="repArea"><option value="">The whole home</option>${locs.map(a => `<option value="${a.id}"${o.area === a.id ? ' selected' : ''}>${esc((a.icon || '') + ' ' + a.name)}</option>`).join('')}</select>
     <label class="pick"><input type="checkbox" id="repPh" ${o.photos ? 'checked' : ''}><span>Include photos</span></label><label class="pick"><input type="checkbox" id="repCost" ${o.costs ? 'checked' : ''}><span>Include costs and values</span></label><label class="pick"><input type="checkbox" id="repInv" ${o.inv ? 'checked' : ''}><span>Include belongings inventory</span></label>
     <div class="actions"><button class="btn" id="printRep">🖨️ Print / Save as PDF</button></div></div></div>`;
-  h += `<div class="rep"><h1>Home maintenance report</h1><div class="small">${o.area ? esc((areaOf(o.area) || {}).name || '') + ' · ' : ''}Prepared ${fmt(today())}</div>
-    <div class="two" style="margin:10px 0"><div><b>${areas.length}</b> ${areas.length === 1 ? 'area' : 'areas'}</div><div><b>${recs.length}</b> work entries</div>${o.costs && sp.all ? `<div><b>${money(sp.all)}</b> spent</div>` : ''}</div>`;
+  h += `<div class="rep"><h1>Home maintenance report</h1><div class="small">${o.area ? esc((locs.find(l => l.id === o.area) || {}).name || '') + ' · ' : ''}Prepared ${fmt(today())}</div>
+    <div class="two" style="margin:10px 0"><div><b>${areas.length}</b> ${areas.length === 1 ? 'place' : 'places'}</div><div><b>${recs.length}</b> work entries</div>${o.costs && sp.all ? `<div><b>${money(sp.all)}</b> spent</div>` : ''}</div>`;
   if (!o.area) {
     const facts = S.facts.filter(f => f.category !== 'Codes & access').sort((a, b) => String(a.title).localeCompare(String(b.title)));
     if (facts.length) h += '<h2>Home information</h2><table>' + facts.map(f => `<tr><td style="min-width:35%"><b>${esc(f.title)}</b></td><td>${esc([f.category, f.value, f.notes].filter(Boolean).join(' · '))}</td></tr>`).join('') + '</table>';
   }
   for (const a of areas) {
-    const d = a.details || {}, filled = DETAIL_FIELDS.filter(([k]) => d[k]);
-    const arecs = S.records.filter(r => r.areaId === a.id), tasks = S.tasks.filter(t => t.areaId === a.id);
-    const docs = S.documents.filter(x => x.areaId === a.id && !x.recordId && !x.projectId && !x.factId);
-    h += `<h2>${esc(a.icon)} ${esc(a.name)}</h2>`;
+    const d = a.details || {}, filled = LOC_FIELDS.filter(f => d[f.key]).map(f => [f.key, f.label]);
+    const arecs = S.records.filter(r => inLoc(r, a.id)), tasks = S.tasks.filter(t => inLoc(t, a.id));
+    const docs = S.documents.filter(x => inLoc(x, a.id) && !x.recordId && !x.projectId && !x.factId);
+    if (!filled.length && !a.notes && !tasks.length && !arecs.length && !docs.length) continue;
+    h += `<h2>${esc(a.icon || '')} ${esc(a.name)}</h2>`;
     if (filled.length) h += '<table>' + filled.map(([k, l]) => `<tr><td class="nw">${l}</td><td>${esc(d[k])}</td></tr>`).join('') + '</table>';
+    if (a.notes) h += '<div class="small" style="white-space:pre-wrap">' + esc(a.notes) + '</div>';
     if (tasks.length) h += '<h3>Maintenance schedule</h3><table>' + tasks.map(t => `<tr><td><b>${esc(t.title)}</b></td><td class="nw">${t.intervalMonths ? 'every ' + (t.intervalMonths % 12 === 0 ? t.intervalMonths / 12 + ' yr' : t.intervalMonths + ' mo') : 'one-time'}</td><td class="nw">${t.lastDone ? 'last ' + fmt(t.lastDone) : ''}</td><td class="nw">${t.nextDue ? 'next ' + fmt(t.nextDue) : ''}</td></tr>`).join('') + '</table>';
     if (arecs.length) h += `<h3>Work history</h3><table><tr>${th}</tr>${recRows(arecs)}</table>`;
     if (docs.length) h += '<h3>Documents</h3><table>' + docs.map(x => `<tr><td><b>${esc(x.title)}</b></td><td>${esc(x.category || '')}</td><td class="nw">${x.expires ? 'until ' + fmt(x.expires) : ''}</td></tr>`).join('') + '</table>';
   }
-  const projs = S.projects.filter(p => !o.area || p.areaId === o.area);
+  const projs = S.projects.filter(p => !o.area || inLoc(p, o.area));
   if (projs.length) {
     h += '<h2>Projects</h2>' + projs.map(p => {
       const imgs = o.photos ? S.documents.filter(d => d.projectId === p.id && imgOk(d)) : [];
@@ -397,7 +399,7 @@ function renderReport() {
     }).join('');
   }
   if (o.inv && !o.area) h += reportInventory(o);
-  const appl = S.appliances.filter(x => !o.area || x.areaId === o.area);
+  const appl = S.appliances.filter(x => !o.area || inLoc(x, o.area));
   if (appl.length) h += '<h2>Appliances & systems</h2><table>' + appl.slice().sort((a, b) => String(a.name).localeCompare(String(b.name))).map(x => `<tr><td><b>${esc(x.name)}</b></td><td>${esc([x.brand, x.model && 'Model ' + x.model, x.serial && 'Serial ' + x.serial].filter(Boolean).join(' · '))}</td><td class="nw">${x.purchaseDate ? 'bought ' + fmt(x.purchaseDate) : ''}</td><td class="nw">${x.warrantyEnd ? 'warranty ' + fmt(x.warrantyEnd) : ''}</td></tr>`).join('') + '</table>';
   return h + '</div>';
 }

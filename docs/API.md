@@ -14,7 +14,7 @@ All endpoints are under `/api`, JSON in and out. If `HOMELOGGER_PASSWORD` is set
 ## Collections
 `locations, areas, tasks, records, documents, facts, projects, appliances, belongings, checks`
 - `POST /api/<col>` create (unknown fields dropped), `PUT /api/<col>/<id>` update, `DELETE /api/<col>/<id>`.
-- Deleting an area removes its tasks, records, projects and documents; appliances are kept and unlinked. Deleting a record, appliance, belonging or fact removes its documents; deleting a project unlinks its work entries.
+- (Legacy) areas were retired in 2.8: they are kept in the data as a hidden archive and their items are linked to places. - Deleting an area removes its tasks, records, projects and documents; appliances are kept and unlinked. Deleting a record, appliance, belonging or fact removes its documents; deleting a project unlinks its work entries.
 - `POST /api/tasks/<id>/done` body `{ date?, cost?, notes?, log? }` → `{ task, record }`; rolls `nextDue` forward and writes a history record unless `log:false`.
 - `PUT /api/settings` → settings (`webhook`, `reminders`, `dashboard`). Secrets are write-only: `GET /api/all` returns `webhookSet` and `reminders.ntfy.tokenSet` instead. Blank webhook/token keeps the saved value; `clearWebhook: true` / `ntfy.clearToken: true` remove them.
 

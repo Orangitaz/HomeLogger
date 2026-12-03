@@ -67,7 +67,7 @@ function locRow(l, depth) {
     ${st.over ? '<span class="pill bad">' + st.over + ' overdue</span>' : st.soon ? '<span class="pill warn">' + st.soon + ' due soon</span>' : ''}</div>`;
 }
 function renderMyHome() {
-  let h = '<div class="quick"><button data-go="info"><span>🆘</span>Home info</button><button data-go="season"><span>🍂</span>This season</button><button id="addArea"><span>➕</span>Add system / area</button></div>';
+  let h = '<div class="quick"><button data-go="info"><span>🆘</span>Home info</button><button data-go="season"><span>🍂</span>This season</button></div>';
   if (!(S.locations || []).length) {
     h += `<div class="empty"><div class="big">🏡</div><p><b>Set up your home</b><br>Add your house, its floors and rooms, and outdoor spaces. Then link equipment, inventory, maintenance and documents to the places they belong.</p>
       <button class="btn" data-x="quickhouse">Set up my home</button> <button class="btn sec" data-x="newloc">Add one place</button></div>`;

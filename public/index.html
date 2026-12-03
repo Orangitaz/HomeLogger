@@ -213,7 +213,8 @@ async function remoteApi(method, url, body, raw) {
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.statusText);
   return r.json();
 }
-async function load() { S = await api('GET', '/api/all'); if (typeof pushReminders === 'function') pushReminders(); }
+async function load() { S = await api('GET', '/api/all'); S.areas = []; // old areas live on as places (schema 4)
+  if (typeof pushReminders === 'function') pushReminders(); }
 const api = (m, u, b, ...rest) => (LOCAL ? localApi : remoteApi)(m, u, ctxBody(m, u, b), ...rest);
 
 // ---------- Standalone (Android) storage: IndexedDB ----------
@@ -613,7 +614,7 @@ function dueInfo(d) {
   if (n <= 30) return { cls: 'warn', txt: 'In ' + n + 'd', n };
   return { cls: 'ok', txt: fmt(d), n };
 }
-const areaOf = id => S.areas.find(a => a.id === id);
+const areaOf = id => S.areas.find(a => a.id === id); // areas are retired (2.8): they are places now, so this finds nothing
 const fileUrl = (id, dl) => '/api/files/' + id + (dl ? '?download=1' : '');
 function toast(msg, undo) {
   document.querySelectorAll('.toast').forEach(t => t.remove());
@@ -770,12 +771,10 @@ async function uploadDoc(file, meta) {
 
 function docForm(areaId, d, recordId) {
   d = d || {};
-  const areaOpts = '<option value="">General (whole home)</option>' + S.areas.map(a => '<option value="' + a.id + '"' + ((d.areaId || areaId) === a.id ? ' selected' : '') + '>' + esc(a.icon + ' ' + a.name) + '</option>').join('');
   sheet(`<h3>${d.id ? 'Edit document' : 'Add document'}</h3>
     ${d.id ? '' : '<label>File</label><input type="file" name="file" multiple>' + scanBtn()}
     <label>Title</label><input name="title" value="${esc(d.title)}" placeholder="Defaults to the file name">
     <label>Category</label><select name="cat">${DOC_CATS.map(c => '<option' + (d.category === c ? ' selected' : '') + '>' + c + '</option>').join('')}</select>
-    <label>Belongs to</label><select name="area">${areaOpts}</select>
     <label>Expires / warranty ends (optional)</label><input type="date" name="exp" value="${esc(d.expires || '')}">
     <label>Notes</label><textarea name="notes">${esc(d.notes)}</textarea>
     <div class="actions">${d.id ? '<button class="btn bad" id="del">Delete</button>' : ''}<button class="btn sec" id="cancel">Cancel</button><button class="btn" id="ok">Save</button></div>`,
@@ -791,7 +790,7 @@ function docForm(areaId, d, recordId) {
     });
     if (d.id) el.querySelector('#del').onclick = async () => { if (!confirm('Delete this document and its file?')) return; await api('DELETE', '/api/documents/' + d.id); el.close(); await load(); render(); toast('Deleted'); };
     el.querySelector('#ok').onclick = async () => {
-      const meta = { category: val(el, 'cat'), areaId: val(el, 'area'), expires: val(el, 'exp'), notes: val(el, 'notes') };
+      const meta = { category: val(el, 'cat'), expires: val(el, 'exp'), notes: val(el, 'notes') };
       if (d.id) { await api('PUT', '/api/documents/' + d.id, Object.assign(meta, { title: val(el, 'title') || d.title })); }
       else {
         const files = el.querySelector('[name=file]').files;
@@ -1043,8 +1042,8 @@ function parseHash() {
   const m = /^#\/([a-z]+)(?:\/([a-f0-9]{6,32}))?$/.exec(location.hash || '');
   if (!m) return { name: 'home' };
   const name = m[1];
-  if (!(name in TITLES) && name !== 'area' && name !== 'project') return { name: 'home' };
-  if ((name === 'area' || name === 'project' || name === 'location' || name === 'equipment' || name === 'task' || name === 'contact') && !m[2]) return { name: 'home' };
+  if (!(name in TITLES) && name !== 'project') return { name: 'home' };
+  if ((name === 'project' || name === 'location' || name === 'equipment' || name === 'task' || name === 'contact') && !m[2]) return { name: 'home' };
   return m[2] ? { name, id: m[2] } : { name };
 }
 let depth = 0, popping = false;

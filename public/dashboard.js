@@ -63,9 +63,8 @@ const DASH_WIDGETS = [
       ['docs', S.documents.length, 'Documents'], ['report', S.records.length, 'History entries'], ['myhome', S.tasks.length, 'Maintenance tasks']];
     return wHead('At a glance') + '<div class="tiles">' + tiles.map(([g, n, l]) => `<div class="tile" data-go="${g}"><div class="n">${n}</div><div class="l">${esc(l)}</div></div>`).join('') + '</div>';
   } },
-  { id: 'areas', title: 'Systems & areas', wide: true, render() { return S.areas.length ? wHead('Systems & areas') + areaGrid() : ''; } },
 ];
-const DASH_DEFAULT = ['attention', 'coming', 'season', 'rooms', 'projects', 'recent', 'spending', 'glance', 'areas'];
+const DASH_DEFAULT = ['attention', 'coming', 'season', 'rooms', 'projects', 'recent', 'spending', 'glance'];
 
 function dashLayout() {
   const saved = (S.settings && S.settings.dashboard) || {}, known = DASH_WIDGETS.map(w => w.id);
@@ -78,7 +77,7 @@ function renderDashboard() {
     const w = DASH_WIDGETS.find(x => x.id === id), html = w.render();
     return html ? `<section class="w ${w.wide ? 'wide' : ''}" data-w="${id}">${html}</section>` : '';
   }).filter(Boolean);
-  const empty = !S.areas.length && !(S.locations || []).length && !S.tasks.length && !S.appliances.length;
+  const empty = !(S.locations || []).length && !S.tasks.length && !S.appliances.length;
   return `<div class="cz" style="margin-bottom:4px"><div class="grow small">${new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</div><button class="btn sec sm" id="dashCustomize">⚙️ Customize</button></div>` +
     (empty ? `<div class="empty"><div class="big">🏡</div><p><b>Welcome to HomeLogger</b><br>Start by setting up your home, adding a system you maintain, or the appliances you own.</p><button class="btn" data-go="myhome">Set up my home</button> <button class="btn sec" data-go="appliances">Add an appliance</button></div>` : '') +
     `<div class="dash">${parts.join('')}</div>`;

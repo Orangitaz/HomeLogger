@@ -88,11 +88,11 @@ describe('real migration 1 -> 3 (locations, contacts)', () => {
     const s = await startServer({ dataDir: d });
     try {
       const all = await s.api('GET', '/api/all');
-      assert.deepEqual(all.locations, []);
-      for (const c of ['tasks', 'records', 'documents', 'appliances', 'belongings']) for (const x of all[c]) assert.deepEqual(x.locationIds, [], c);
+      assert.deepEqual(all.locations.map(l => l.id), ['aaaaaaaaaaaa'], 'the old area became a place');
+      for (const c of ['tasks', 'records', 'documents', 'appliances', 'belongings']) for (const x of all[c]) assert.deepEqual(x.locationIds, x.areaId ? ['aaaaaaaaaaaa'] : [], c);
       assert.equal(all.tasks[0].areaId, 'aaaaaaaaaaaa'); assert.equal(all.documents[0].fileId, fid);
-      assert.equal((await s.api('GET', '/api/version')).schemaVersion, 3);
-      const b = fs.readdirSync(path.join(d, 'backups')).filter(n => n.startsWith('pre-migration-v1-to-v3'));
+      assert.equal((await s.api('GET', '/api/version')).schemaVersion, 4);
+      const b = fs.readdirSync(path.join(d, 'backups')).filter(n => n.startsWith('pre-migration-v1-to-v4'));
       assert.equal(b.length, 1);
       const { verifyArchive } = require('../lib/archive'); const m = (await verifyArchive(path.join(d, 'backups', b[0]))).manifest;
       assert.equal(m.counts.tasks, 1); assert.ok(m.files[fid]);
@@ -113,7 +113,7 @@ describe('migration 2 -> 3 (contacts)', () => {
       assert.deepEqual([all.contacts[0].name, all.contacts[0].phone, all.contacts[0].notes], ['Joe the plumber', '555-123-4567', 'Cash only']);
       assert.equal(all.facts.length, 2, 'the original facts are untouched');
       assert.equal(all.facts.find(f => f.id === 'aaaaaaaaaaaa').contactId, 'aaaaaaaaaaaa');
-      assert.equal(fs.readdirSync(path.join(d, 'backups')).filter(n => n.startsWith('pre-migration-v2-to-v3')).length, 1);
+      assert.equal(fs.readdirSync(path.join(d, 'backups')).filter(n => n.startsWith('pre-migration-v2-to-v4')).length, 1);
     } finally { await s.stop(); rm(d); }
   });
 });

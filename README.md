@@ -59,6 +59,6 @@ The APK is built by `.github/workflows/android.yml` from `android/` plus the `pu
 In the app: Settings → Sync with TrueNAS. Enter the server address (for example `http://192.168.1.50:30101`, the host port you gave the app in TrueNAS) and the password if you set `HOMELOGGER_PASSWORD`. The phone then syncs when the app opens and a few seconds after each change, whenever the server is reachable (home Wi-Fi, or a VPN such as Tailscale/WireGuard when away).
 
 - Both sides are merged: the newest edit to each item wins, and a delete wins over an older edit. Photos and documents sync in both directions.
-- Two devices that each created an area with the same name will end up with both; delete the extra one.
+- Two devices that each created a place with the same name will end up with both; delete the extra one.
 - Restoring a backup on the phone does not erase server data; the two are merged on the next sync.
 - Sync needs the server on version 1.2.0 or newer. Use a version tag (`1.2.0`) for the TrueNAS image.

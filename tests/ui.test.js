@@ -24,11 +24,11 @@ describe('UI (server mode)', () => {
     assert.deepEqual(errors, []);
   });
 
-  test('add an area through the form and see it listed; it is saved on the server', async () => {
-    await page.click('#fabGlobal'); await page.click('.sheet [data-k=area]');
-    await page.fill('[name=name]', 'Test Kitchen'); await page.click('#ok');
-    await page.waitForSelector('text=Test Kitchen');
-    assert.ok((await s.api('GET', '/api/all')).areas.some(a => a.name === 'Test Kitchen'));
+  test('the Add menu offers places, not the retired areas', async () => {
+    await page.click('#fabGlobal'); await page.waitForSelector('.sheet [data-k=place]');
+    assert.equal(await page.locator('.sheet [data-k=area]').count(), 0);
+    await page.reload(); await page.waitForSelector('#nav');
+    await s.api('POST', '/api/locations', { name: 'Test Kitchen', kind: 'room' });
     assert.deepEqual(errors, []);
   });
 
@@ -38,9 +38,9 @@ describe('UI (server mode)', () => {
     assert.deepEqual(errors, []);
   });
 
-  test('search finds the area', async () => {
+  test('search finds the place', async () => {
     await page.click('#nav button[data-v=search]');
-    await page.fill('#q', 'Kitchen');
+    await page.reload(); await page.waitForSelector('#nav'); await page.click('#nav button[data-v=search]'); await page.fill('#q', 'Kitchen');
     await page.waitForSelector('text=Test Kitchen');
     assert.deepEqual(errors, []);
   });

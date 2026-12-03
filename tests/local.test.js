@@ -22,7 +22,7 @@ describe('phone (local) mode', () => {
 
   test('runs in local mode, new data starts at the current schema', async () => {
     assert.equal(await page.evaluate(() => LOCAL), true);
-    assert.equal((await call('GET', '/api/all')).schemaVersion, 3);
+    assert.equal((await call('GET', '/api/all')).schemaVersion, 4);
   });
 
   test('project budget lines and new expense types work on the phone', async () => {
@@ -112,8 +112,8 @@ describe('phone (local) mode', () => {
       records: [{ id: 'cccccccccccc', title: 'Fixed', date: '2024-01-01', cost: 5 }], documents: [], facts: [], projects: [], appliances: [{ id: 'dddddddddddd', name: 'Fridge' }], belongings: [], checks: [], deleted: [], settings: { webhook: '' } }));
     await page.reload(); await page.waitForSelector('#nav');
     const all = await call('GET', '/api/all');
-    assert.equal(all.schemaVersion, 3); assert.deepEqual(all.locations, []);
-    assert.equal(all.tasks.length, 1); assert.deepEqual(all.appliances[0].locationIds, []); assert.equal(all.records[0].cost, 5);
+    assert.equal(all.schemaVersion, 4); assert.deepEqual(all.locations.map(l => l.name), ['Kitchen']);
+    assert.equal(all.tasks.length, 1); assert.deepEqual(all.tasks[0].locationIds, ['aaaaaaaaaaaa']); assert.deepEqual(all.appliances[0].locationIds, []); assert.equal(all.records[0].cost, 5);
     assert.equal(await page.evaluate(async () => !!(await idb.get('kv', 'db-before-v1'))), true);
     assert.deepEqual(errors, []);
   });
@@ -131,7 +131,7 @@ describe('phone (local) mode', () => {
     const old = JSON.stringify({ areas: [{ id: 'aaaaaaaaaaaa', name: 'Roof' }], tasks: [], records: [], documents: [], facts: [], projects: [], appliances: [{ id: 'eeeeeeeeeeee', name: 'Pump' }], belongings: [] });
     await page.evaluate(async t => { await localRestore(new File([t], 'b.json')); await load(); }, old);
     const all = await call('GET', '/api/all');
-    assert.equal(all.schemaVersion, 3); assert.equal(all.areas[0].name, 'Roof'); assert.deepEqual(all.appliances[0].locationIds, []);
+    assert.equal(all.schemaVersion, 4); assert.equal(all.areas[0].name, 'Roof'); assert.deepEqual(all.appliances[0].locationIds, []); assert.equal(all.locations[0].name, 'Roof');
     const bad = await page.evaluate(async () => { try { await localRestore(new File(['{"nope":1}'], 'b.json')); return 'accepted'; } catch (e) { return e.message; } });
     assert.match(bad, /Not a HomeLogger backup/);
     assert.equal((await call('GET', '/api/all')).areas[0].name, 'Roof');
