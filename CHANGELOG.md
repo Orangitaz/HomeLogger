@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.11.1
+- **More** shortcuts now each open only their own section (Backups and appearance, Sync, Reminders, Home Assistant, Security and activity); "Show all settings" still opens the full page. Before, they all opened the same long page.
+- Bottom bar labels stay on one line ("My Home" no longer wraps).
+- Fixed a script error on Settings when the backup section is not on screen.
+
 ## 2.11.0
 **Phase 2 of the UX redesign: My Home and Appliances & Systems.** Screens only; no data, sync, server or Android native changes.
 - **Appliance / system profile** now has tabs: Overview, Maintenance, History, Documents, Expenses (only when there are costs) and Details. Overview shows next maintenance, warranty, upkeep spend, and tappable links to its place(s) and contractor, plus recent history and photos.

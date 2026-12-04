@@ -37,13 +37,12 @@ function renderRecords() {
 }
 
 const MORE_ITEMS = [
-  ['settings', '', '⚙️', 'Settings and backups', 'Download a full backup, restore, appearance'],
+  ['settings', 'backup', '⚙️', 'Backups and appearance', 'Download a full backup, restore, theme, app updates'],
   ['settings', 'sync', '🔄', 'Sync with TrueNAS', 'Android: keep this phone and your server in step'],
   ['settings', 'reminders', '🔔', 'Reminders', 'ntfy, webhook, Home Assistant notify, phone notifications'],
   ['settings', 'ha', '🏠', 'Home Assistant', 'Optional: live sensor values on places and appliances'],
   ['settings', 'security', '🛡️', 'Security and activity', 'Password status, recent activity, backups, data check'],
 ];
-const MORE_FOCUS = { sync: '#syUrl', reminders: '#remCard, #notifyCard', ha: '#haSet', security: '#secCard' };
 function renderMore() {
   const items = MORE_ITEMS.filter(x => x[1] !== 'sync' || LOCAL).filter(x => !LOCAL || !['ha', 'security'].includes(x[1]));
   return '<p class="small" style="margin:2px 2px 12px">Settings and administration. Everyday browsing lives in My Home, Maintenance and Records.</p>'
@@ -51,14 +50,8 @@ function renderMore() {
     + '<div class="small" style="margin:14px 2px" id="moreVer">HomeLogger ' + (LOCAL ? esc(APP_VERSION) : '') + '</div>';
 }
 function mountMore() { if (!LOCAL) fetch('/api/version').then(r => r.json()).then(v => { const e = document.getElementById('moreVer'); if (e) e.textContent = 'HomeLogger ' + v.version; }).catch(() => {}); }
-// After a screen is drawn, scroll to the card the user asked for (More -> Settings shortcuts).
-function applyViewFocus() {
-  if (!view.focus) return;
-  const sel = MORE_FOCUS[view.focus], el = sel && document.querySelector(sel); view.focus = '';
-  if (el) { const c = el.closest('.card') || el; c.scrollIntoView({ block: 'start' }); }
-}
 // Row-style links activate with the keyboard too.
 document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.row[role=link]')) { e.preventDefault(); e.target.click(); } });
 document.addEventListener('click', e => {
-  const f = e.target.closest('[data-focus]'); if (f && f.dataset.go) { e.stopImmediatePropagation(); go({ name: f.dataset.go, focus: f.dataset.focus }); }
+  const f = e.target.closest('[data-focus]'); if (f && f.dataset.go) { e.stopImmediatePropagation(); go({ name: f.dataset.go, only: f.dataset.focus }); }
 }, true);

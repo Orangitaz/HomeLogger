@@ -158,7 +158,14 @@ describe('five destinations: routes, highlighting, search, Add', () => {
   });
   test('More shortcuts open Settings at the right card; Records rows open each module', async () => {
     await fresh(s.base + '/#/more'); await page.waitForSelector('.row[data-focus]');
-    await page.click('.row[data-focus=security]'); await page.waitForSelector('#secCard'); assert.match(page.url(), /#\/settings$/);
+    await page.click('.row[data-focus=security]'); await page.waitForSelector('#secCard'); await page.waitForURL(/#\/settings$/);
+    // each More shortcut shows only its own section, and they differ from each other
+    assert.equal(await page.locator('a[href="/api/backup/full"]').count(), 0, 'security page has no backup card');
+    await page.click('[data-go=settings]'); await page.waitForSelector('a[href="/api/backup/full"]'); assert.ok(await page.locator('#secCard').count() > 0, 'Show all settings shows everything');
+    await fresh(s.base + '/#/more'); await page.click('.row[data-focus=backup]'); await page.waitForSelector('a[href="/api/backup/full"]');
+    assert.equal(await page.locator('#secCard').count(), 0); assert.equal(await page.locator('#haSet').count(), 0); assert.ok(await page.locator('#theme').count() > 0);
+    await fresh(s.base + '/#/more'); await page.click('.row[data-focus=ha]'); await page.waitForSelector('#haSet'); assert.equal(await page.locator('#secCard').count(), 0);
+    await fresh(s.base + '/#/more'); await page.click('.row[data-focus=reminders]'); await page.waitForSelector('#remCard'); assert.equal(await page.locator('#haSet').count(), 0);
     await fresh(s.base + '/#/records');
     for (const v of ['docs', 'belongings', 'projects', 'expenses', 'contacts', 'info', 'report']) { await page.click('.row[data-go=' + v + ']'); assert.match(page.url(), new RegExp('#/' + v + '$')); await page.goBack(); await page.waitForSelector('.row[data-go=docs]'); }
     assert.deepEqual(errs, []);

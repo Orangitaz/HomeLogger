@@ -22,7 +22,7 @@ header h1{font-size:20px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text
 .ib{background:var(--card);border:1px solid var(--line);color:var(--tx);width:40px;height:40px;border-radius:12px;font-size:18px;cursor:pointer;display:grid;place-items:center}
 main{max-width:900px;margin:0 auto;padding:16px}
 nav.bot{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom));z-index:5}
-nav.bot button{flex:1;background:none;border:0;color:var(--mut);padding:6px;font-size:11px;cursor:pointer}
+nav.bot button{flex:1;background:none;border:0;color:var(--mut);padding:6px 2px;font-size:11px;cursor:pointer;white-space:nowrap}
 nav.bot button .ic{display:block;margin:0 auto 2px;width:24px;height:24px}
 nav.bot button.on{color:var(--acc-t)}
 nav.bot button{position:relative}
@@ -916,8 +916,13 @@ function renderSettings() {
     <div class="actions"><button class="btn" id="syGo">${syncCfg() ? 'Save & sync now' : 'Connect & sync'}</button>${syncCfg() ? '<button class="btn sec" id="syOff">Turn off</button>' : ''}</div>
     <p class="small" id="syncStatus" style="margin-bottom:0">${esc(syncText())}</p></div>`;
   const alerts = remindersCard();
-  return upd + sync + (typeof notifyCardHtml === 'function' ? notifyCardHtml() : '') + backup + alerts + (typeof haSettingsCard === 'function' ? haSettingsCard() : '') + (typeof securityCardHtml === 'function' ? securityCardHtml() : '') + `<h2>Appearance</h2><div class="card"><select id="theme"><option value="dark">Dark</option><option value="light">Light</option><option value="system">Match my device</option></select></div>
+  const appear = `<h2>Appearance</h2><div class="card"><select id="theme"><option value="dark">Dark</option><option value="light">Light</option><option value="system">Match my device</option></select></div>
     <h2>About</h2><div class="small" id="ver">HomeLogger ${LOCAL ? esc(APP_VERSION) : ''}</div>`;
+  const P = { updates: upd, sync, reminders: (typeof notifyCardHtml === 'function' ? notifyCardHtml() : '') + alerts, backup, ha: typeof haSettingsCard === 'function' ? haSettingsCard() : '', security: typeof securityCardHtml === 'function' ? securityCardHtml() : '', appearance: appear };
+  // From More, each shortcut shows just its own section; #/settings on its own still shows everything.
+  const ONLY = { backup: ['updates', 'backup', 'appearance'], sync: ['sync'], reminders: ['reminders'], ha: ['ha'], security: ['security'] };
+  if (view.only && ONLY[view.only]) return '<div class="small" style="margin:0 0 8px"><button class="chip" data-go="settings">Show all settings</button></div>' + ONLY[view.only].map(k => P[k]).join('');
+  return upd + sync + P.reminders + backup + P.ha + P.security + appear;
 }
 
 // Sections of the app. Maintenance, Expenses and Contacts join this list in later releases, when they have real screens.
@@ -996,16 +1001,14 @@ function render() {
   if (view.name === 'search') { runSearch(view.q || ''); $('#q').oninput = e => { view.q = e.target.value; runSearch(view.q); }; $('#q').focus(); }
   if (view.name === 'settings') mountSettings();
   if (view.name === 'more') mountMore();
-  if (typeof applyViewFocus === 'function') applyViewFocus();
   window.scrollTo(0, scroll);
   hydrate(app);
   syncUrl();
 }
 
 function mountSettings() {
-  if (!LOCAL) fetch('/api/version').then(r => r.json()).then(v => { $('#ver').textContent = 'HomeLogger ' + v.version; });
-  const th = $('#theme'); th.value = localStorage.getItem('hl-theme') || 'dark';
-  th.onchange = () => { localStorage.setItem('hl-theme', th.value); applyTheme(); };
+  if (!LOCAL) fetch('/api/version').then(r => r.json()).then(v => { const e = $('#ver'); if (e) e.textContent = 'HomeLogger ' + v.version; });
+  const th = $('#theme'); if (th) { th.value = localStorage.getItem('hl-theme') || 'dark'; th.onchange = () => { localStorage.setItem('hl-theme', th.value); applyTheme(); }; }
   if (typeof mountReminders === 'function') mountReminders();
   if (typeof mountHA === 'function') mountHA();
   if (typeof mountSecurity === 'function') mountSecurity();
@@ -1018,8 +1021,9 @@ function mountSettings() {
   };
   const so = $('#syOff'); if (so) so.onclick = () => { setSyncCfg(null); clearTimeout(syncTimer); toast('Sync turned off'); render(); };
   const db = $('#dlBackup'); if (db) db.onclick = async () => { try { await localBackup(); } catch (err) { alert('Backup failed: ' + err.message); } };
-  $('#restore').onclick = () => $('#restoreFile').click();
-  $('#restoreFile').onchange = async e => {
+  const rb = $('#restore'), rf = $('#restoreFile'); if (!rb || !rf) return;   // this section is not on screen
+  rb.onclick = () => rf.click();
+  rf.onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
     if (!confirm('Replace ALL current data with this backup?')) return;
     try { if (LOCAL) await localRestore(f); else await api('POST', '/api/restore', undefined, f); await load(); view = { name: 'home' }; render(); toast('Restored'); } catch (err) { alert('Restore failed: ' + err.message); }
