@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.9.0
+**Final polish.**
+- My Home no longer shows a leftover "Systems & areas" section or an "Add area" button; the unused area code is removed.
+- Reminder settings fields now have proper labels for screen readers.
+- New sweep test opens every screen at phone, tablet and desktop width and checks for errors, sideways scrolling and unlabeled controls.
+
 ## 2.8.0
 **Areas are now places.** Data upgrade (schema 4); a verified backup named `pre-migration-v3-to-v4` is made first.
 - Each old "area" (roof, HVAC, garage…) becomes a place. If you already had a place with the same name, it is reused. Everything that was filed under the area (tasks, history, documents, projects, appliances) is now linked to that place.

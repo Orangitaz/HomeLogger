@@ -103,10 +103,10 @@ function remindersCard() {
   return `<h2>Reminders</h2><div class="card" id="remCard"><p class="small" style="margin-top:0">One message a day with what is coming up, due or overdue (overdue repeats weekly), plus documents and warranties ending within 30 and 7 days. Secrets are stored on the server and never shown again.</p>
     <label>ntfy server</label><input id="rnServer" placeholder="https://ntfy.sh" value="${esc(n.server || '')}" autocapitalize="off">
     <label>ntfy topic</label><input id="rnTopic" placeholder="my-home-reminders" value="${esc(n.topic || '')}" autocapitalize="off">
-    <label>ntfy access token ${n.tokenSet ? '(saved, leave blank to keep)' : '(optional)'}</label><input id="rnToken" type="password" autocomplete="off">
+    <label>ntfy access token ${n.tokenSet ? '(saved, leave blank to keep)' : '(optional)'}</label><input id="rnToken" aria-label="ntfy access token" type="password" autocomplete="off">
     <label>Webhook ${S.settings.webhookSet ? '(saved, leave blank to keep)' : '(Home Assistant, etc.)'}</label><input id="hook" placeholder="https://…" autocomplete="off">
-    <div class="two"><div style="flex:1"><label>Default lead time (days)</label><input id="rnLead" type="number" min="0" max="60" value="${r.leadDays === undefined ? 7 : r.leadDays}"></div>
-    <div style="flex:1"><label>Send after (hour, 0–23)</label><input id="rnHour" type="number" min="0" max="23" value="${r.hour === undefined ? 8 : r.hour}"></div></div>
+    <div class="two"><div style="flex:1"><label>Default lead time (days)</label><input id="rnLead" aria-label="Default lead time in days" type="number" min="0" max="60" value="${r.leadDays === undefined ? 7 : r.leadDays}"></div>
+    <div style="flex:1"><label>Send after (hour, 0–23)</label><input id="rnHour" aria-label="Send after hour" type="number" min="0" max="23" value="${r.hour === undefined ? 8 : r.hour}"></div></div>
     <div class="actions"><button class="btn" id="rnSave">Save</button><button class="btn sec" id="rnTest">Send test</button><button class="btn sec" id="rnPreview">Preview</button>${S.settings.webhookSet ? '<button class="btn sec" id="rnClearHook">Remove webhook</button>' : ''}${n.tokenSet ? '<button class="btn sec" id="rnClearTok">Remove token</button>' : ''}</div>
     <div class="small" id="rnOut" style="margin-top:8px;white-space:pre-wrap"></div></div>`;
 }

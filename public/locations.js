@@ -83,7 +83,6 @@ function renderMyHome() {
     h += section('Buildings', roots.filter(l => l.kind === 'building')) + section('Outdoor', roots.filter(l => l.kind === 'outdoor')) + section('Other places', roots.filter(l => l.kind !== 'building' && l.kind !== 'outdoor'));
     h += '<div class="actions" style="margin-top:14px"><button class="btn sec" data-x="newloc">+ Add a place</button><button class="btn sec" data-x="quickrooms">+ Add several rooms</button></div>';
   }
-  h += '<h2>Systems & areas</h2><div class="small" style="margin:-4px 0 10px">Things you maintain that are not a place: HVAC, roof, plumbing…</div>' + areaGrid();
   return h + '<button class="fab" id="fabLoc" aria-label="Add a place">+</button>';
 }
 
