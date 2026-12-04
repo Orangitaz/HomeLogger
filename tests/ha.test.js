@@ -76,7 +76,7 @@ describe('Home Assistant screens', () => {
   after(async () => { await br.close(); await s.stop(); await ha.stop(); });
   test('without Home Assistant there is no card on an appliance and Settings explains it is optional', async () => {
     const a = await s.api('POST', '/api/appliances', { name: 'Sump pump' });
-    await fresh(s.base + '/#/equipment/' + a.id); await page.waitForSelector('#eqRetire');
+    await fresh(s.base + '/#/equipment/' + a.id); await page.waitForSelector('.hero');
     assert.equal(await page.locator('#haCard').count(), 0);
     await fresh(s.base + '/#/settings'); await page.waitForSelector('#haSet');
     assert.match(await page.innerText('#haSet'), /Leave it empty and nothing changes/);

@@ -59,7 +59,11 @@ describe('equipment page, universal Add and QR labels', () => {
     await page.goto(s.base + '/#/appliances'); await page.waitForSelector('[data-appl]'); await page.click('[data-appl]');
     await page.waitForSelector('.hero >> text=Dishwasher');
     const t = await page.locator('#app').innerText();
-    for (const w of [/Bosch/, /SHP65/, /FD123/, /Kitchen/, /Clean filter/, /Replaced pump/, /Purchased/, /Warranty ends/, /\$120\.00/]) assert.match(t, w);
+    for (const w of [/Bosch/, /SHP65/, /Kitchen/, /Clean filter/, /Replaced pump/, /\$120\.00/]) assert.match(t, w);   // Overview
+    await page.click('[data-eqtab=history]'); const hist = await page.locator('#app').innerText();
+    for (const w of [/Purchased/, /Warranty ends/, /Replaced pump/]) assert.match(hist, w);
+    await page.click('[data-eqtab=details]'); assert.match(await page.locator('#app').innerText(), /FD123/);
+    await page.click('[data-eqtab=overview]');
     assert.match(page.url(), new RegExp('#/equipment/' + ids.ap));
     assert.match((await page.locator('#crumbs').innerText()).replace(/\s+/g, ' '), /Dashboard › My Home › Appliances & Systems › Dishwasher/);
     await page.reload(); await page.waitForSelector('.hero >> text=Dishwasher');
@@ -92,7 +96,7 @@ describe('equipment page, universal Add and QR labels', () => {
   });
 
   test('retire keeps history and shows in the list; delete keeps tasks and history unlinked', async () => {
-    await fresh(s.base + '/#/equipment/' + ids.ap); await page.waitForSelector('#eqRetire');
+    await fresh(s.base + '/#/equipment/' + ids.ap); await page.waitForSelector('[data-eqtab=details]'); await page.click('[data-eqtab=details]'); await page.waitForSelector('#eqRetire');
     await page.click('#eqRetire'); await page.waitForSelector('.hero .pill >> text=Retired');
     assert.equal((await s.api('GET', '/api/all')).appliances.find(a => a.id === ids.ap).state, 'retired');
     await page.click('#side button[data-v=myhome]'); await page.click('.subnav [data-go=appliances]'); await page.waitForSelector('[data-appl]');

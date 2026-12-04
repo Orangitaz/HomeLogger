@@ -39,26 +39,55 @@ function equipTimeline(x) {
 }
 const tlRow = e => `<div class="row" ${e.attr ? e.attr + '="' + e.id + '"' : ''}><div class="thumb">${e.icon}</div><div class="grow"><div class="t">${esc(e.t)}</div><div class="s">${esc(e.s || '')}</div></div><span class="pill">${esc(fmt(e.d))}</span></div>`;
 
+const EQ_TABS = [['overview', 'Overview'], ['maint', 'Maintenance'], ['history', 'History'], ['docs', 'Documents'], ['exp', 'Expenses'], ['details', 'Details']];
+// Place and contractor as tappable chips (cross-links to those screens).
+function equipLinks(x) {
+  const pl = (x.locationIds || []).map(i => locOf(i)).filter(Boolean), c = x.contactId && conOf(x.contactId);
+  return pl.map(l => `<button class="chip" data-loc="${l.id}" aria-label="Open place ${esc(l.name)}">📍 ${esc(l.name)}</button>`).join(' ')
+    + (c ? ` <button class="chip" data-contact="${c.id}" aria-label="Open contact ${esc(c.name)}">📇 ${esc(conLabel(c))}</button>` : '');
+}
 function renderEquipment() {
   const x = S.appliances.find(y => y.id === view.id); if (!x) { view = { name: 'appliances' }; return renderAppliances(); }
-  const w = warrantyInfo(x), a = areaOf(x.areaId), tasks = S.tasks.filter(t => t.applianceId === x.id).sort((p, q) => String(p.nextDue || '9').localeCompare(String(q.nextDue || '9')));
+  const w = warrantyInfo(x), tasks = S.tasks.filter(t => t.applianceId === x.id).sort((p, q) => String(p.nextDue || '9').localeCompare(String(q.nextDue || '9')));
   const docs = applPhotos(x), imgs = docs.filter(d => (d.mime || '').startsWith('image/')), files = docs.filter(d => !(d.mime || '').startsWith('image/'));
-  const tl = equipTimeline(x), spent = S.records.filter(r => r.applianceId === x.id).reduce((s, r) => s + recCost(r), 0);
-  const retired = x.state === 'retired';
-  let h = `<div class="hero"><div class="bigic">🔌</div><div class="grow"><div class="big2" style="overflow-wrap:anywhere">${esc(x.name)}</div><div class="small">${APPL_CATS[catOf(x)][0]} ${esc(APPL_CATS[catOf(x)][1])}${[x.brand, x.model].filter(Boolean).length ? ' · ' + esc([x.brand, x.model].filter(Boolean).join(' ')) : ''}</div></div>${retired ? '<span class="pill">Retired</span>' : w ? '<span class="pill ' + w.cls + '">' + esc(w.txt) + '</span>' : ''}</div>
+  const tl = equipTimeline(x), recs = S.records.filter(r => r.applianceId === x.id), costRecs = recs.filter(r => recCost(r) > 0).sort((p, q) => String(q.date).localeCompare(String(p.date)));
+  const spent = recs.reduce((s, r) => s + recCost(r), 0), retired = x.state === 'retired';
+  const hasExp = costRecs.length > 0, tab = EQ_TABS.some(t => t[0] === view.tab) && (view.tab !== 'exp' || hasExp) ? view.tab : 'overview';
+  const counts = { maint: tasks.length, history: tl.past.length + tl.upcoming.length, docs: docs.length, exp: costRecs.length };
+  let h = `<div class="hero"><div class="bigic">🔌</div><div class="grow"><div class="big2" style="overflow-wrap:anywhere">${esc(x.name)}</div><div class="small">${APPL_CATS[catOf(x)][0]} ${esc(APPL_CATS[catOf(x)][1])}${[x.brand, x.model].filter(Boolean).length ? ' · ' + esc([x.brand, x.model].filter(Boolean).join(' ')) : ''}</div></div>${retired ? '<span class="pill">Retired</span>' : ''}</div>
     <div class="actions" style="margin:0 0 10px"><button class="btn sec" id="eqEdit">Edit</button><button class="btn sec" id="eqLabel">🏷️ Label</button><button class="btn sec" id="eqLog">🔧 Log work</button></div>`;
-  const rows = [['Serial', x.serial], ['Purchased', x.purchaseDate && fmt(x.purchaseDate)], ['Price', num(x.price) && money(num(x.price))], ['Store', x.store], ['Warranty', x.warrantyEnd && (w ? w.txt : fmt(x.warrantyEnd))], ['System / area', a && a.name], ['Spent on upkeep', spent && money(spent)], ['Notes', x.notes]].filter(r => r[1]);
-  if (rows.length) h += `<div class="card" style="margin-bottom:8px"><dl class="kv">${rows.map(r => `<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl></div>`;
-  h += locLine('appliances', x);
-  h += `<h2>Maintenance · ${tasks.length}</h2>` + (tasks.length ? tasks.map(t => taskRow(t, false)).join('') : '<div class="small" style="margin-bottom:8px">No recurring tasks for this yet.</div>');
-  h += `<div class="actions" style="margin:6px 0 0"><button class="btn sec" id="eqTask">+ Add task</button>${applTaskList(x) ? '<button class="btn sec" id="eqSuggest">🛠️ Suggested tasks</button>' : ''}</div>`;
-  h += '<h2>Photos &amp; manuals</h2>' + (docs.length ? (imgs.length ? '<div class="phs">' + imgs.map(d => `<img data-doc="${d.id}" src="${fileUrl(d.fileId)}" alt="${esc(d.title)}">`).join('') + '</div>' : '') + files.map(docRow).join('') : '<div class="small">No photos or manuals yet.</div>');
-  h += '<div class="actions" style="margin:6px 0 0"><button class="btn sec" id="eqPhoto">📎 Add photo / manual</button></div>';
-  h += '<h2>Timeline</h2>';
-  if (tl.upcoming.length) h += '<div class="small" style="margin:0 0 4px">Coming up</div>' + tl.upcoming.map(tlRow).join('') + '<div class="small" style="margin:10px 0 4px">History</div>';
-  h += tl.past.length ? tl.past.map(tlRow).join('') : '<div class="small">Nothing yet. Work you log on this item, files you add and key dates appear here.</div>';
-  h += haCardHtml('appliances', x);
-  h += `<div class="actions" style="margin-top:18px"><button class="btn sec" id="eqRetire">${retired ? '↩︎ Mark as in use' : '📦 Retire (keep history)'}</button><button class="btn bad" id="eqDel">Delete</button></div>`;
+  h += '<nav class="subnav" aria-label="Sections of ' + esc(x.name) + '">' + EQ_TABS.filter(t => t[0] !== 'exp' || hasExp).map(([k, t]) => `<button data-eqtab="${k}"${k === tab ? ' aria-current="page" class="on"' : ''}>${t}${counts[k] ? ' · ' + counts[k] : ''}</button>`).join('') + '</nav>';
+  if (tab === 'overview') {
+    const next = tasks.find(t => t.nextDue), overdue = next && days(next.nextDue) < 0;
+    h += '<div class="card" style="margin-bottom:10px"><dl class="kv">'
+      + (next ? `<dt>Next maintenance</dt><dd>${esc(next.title)} <span class="pill ${overdue ? 'bad' : ''}">${overdue ? Math.abs(days(next.nextDue)) + ' days overdue' : 'due ' + esc(fmt(next.nextDue))}</span></dd>` : '<dt>Next maintenance</dt><dd class="small">None scheduled. Add a task on the Maintenance tab.</dd>')
+      + (x.warrantyEnd ? `<dt>Warranty</dt><dd>${esc(w ? w.txt : fmt(x.warrantyEnd))}</dd>` : '')
+      + (spent ? `<dt>Spent on upkeep</dt><dd>${money(spent)}</dd>` : '')
+      + (equipLinks(x) ? `<dt>Where / who</dt><dd>${equipLinks(x)}</dd>` : '<dt>Place</dt><dd class="small">Not linked to a place. Use Details › Change.</dd>')
+      + '</dl></div>';
+    if (tasks.length) h += '<h2>Maintenance</h2>' + tasks.slice(0, 3).map(t => taskRow(t, false)).join('') + (tasks.length > 3 ? '<div class="small" style="margin:4px 2px"><button class="chip" data-eqtab="maint">See all ' + tasks.length + '</button></div>' : '');
+    const recent = tl.past.filter(e => e.attr !== 'data-task');   // overdue tasks are already shown under Maintenance
+    h += '<h2>Recent history</h2>' + (recent.length ? recent.slice(0, 3).map(tlRow).join('') + (tl.past.length > 3 ? '<div class="small" style="margin:4px 2px"><button class="chip" data-eqtab="history">See all ' + tl.past.length + '</button></div>' : '') : '<div class="small">Nothing yet. Work you log on this item, files you add and key dates appear here.</div>');
+    if (imgs.length) h += '<h2>Photos</h2><div class="phs">' + imgs.slice(0, 6).map(d => `<img data-doc="${d.id}" src="${fileUrl(d.fileId)}" alt="${esc(d.title)}">`).join('') + '</div>';
+    h += haCardHtml('appliances', x);
+  } else if (tab === 'maint') {
+    h += `<h2>Maintenance · ${tasks.length}</h2>` + (tasks.length ? tasks.map(t => taskRow(t, false)).join('') : '<div class="small" style="margin-bottom:8px">No recurring tasks for this yet.</div>');
+    h += `<div class="actions" style="margin:6px 0 0"><button class="btn sec" id="eqTask">+ Add task</button>${applTaskList(x) ? '<button class="btn sec" id="eqSuggest">🛠️ Suggested tasks</button>' : ''}</div>`;
+  } else if (tab === 'history') {
+    if (tl.upcoming.length) h += '<div class="small" style="margin:0 0 4px">Coming up</div>' + tl.upcoming.map(tlRow).join('') + '<div class="small" style="margin:10px 0 4px">History</div>';
+    h += tl.past.length ? tl.past.map(tlRow).join('') : '<div class="small">Nothing yet. Work you log on this item, files you add and key dates appear here.</div>';
+    h += '<div class="actions" style="margin:8px 0 0"><button class="btn sec" id="eqLog2">🔧 Log work</button></div>';
+  } else if (tab === 'docs') {
+    h += '<h2>Photos &amp; manuals</h2>' + (docs.length ? (imgs.length ? '<div class="phs">' + imgs.map(d => `<img data-doc="${d.id}" src="${fileUrl(d.fileId)}" alt="${esc(d.title)}">`).join('') + '</div>' : '') + files.map(docRow).join('') : '<div class="small">No photos or manuals yet.</div>');
+    h += '<div class="actions" style="margin:6px 0 0"><button class="btn sec" id="eqPhoto">📎 Add photo / manual</button></div>';
+  } else if (tab === 'exp') {
+    h += `<h2>Costs · ${money(spent)}</h2>` + costRecs.map(recRow).join('');
+  } else {
+    const rows = [['Type', APPL_CATS[catOf(x)][0] + ' ' + APPL_CATS[catOf(x)][1]], ['Brand', x.brand], ['Model', x.model], ['Serial', x.serial], ['Purchased', x.purchaseDate && fmt(x.purchaseDate)], ['Price', num(x.price) && money(num(x.price))], ['Store', x.store], ['Warranty', x.warrantyEnd && (w ? w.txt : fmt(x.warrantyEnd))], ['Retired', x.retiredDate && fmt(x.retiredDate)], ['Notes', x.notes]].filter(r => r[1]);
+    h += `<div class="card" style="margin-bottom:8px"><dl class="kv">${rows.map(r => `<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl></div>`;
+    h += locLine('appliances', x);
+    h += `<div class="actions" style="margin-top:18px"><button class="btn sec" id="eqRetire">${retired ? '↩︎ Mark as in use' : '📦 Retire (keep history)'}</button><button class="btn bad" id="eqDel">Delete</button></div>`;
+  }
   return h;
 }
 
@@ -112,7 +141,8 @@ document.addEventListener('click', async e => {
   const x = S.appliances.find(y => y.id === view.id); if (!x) return;
   if (q('#eqEdit')) return applianceForm(x);
   if (q('#eqLabel')) return go({ name: 'labels', id: x.id });
-  if (q('#eqLog')) return recordForm(x.areaId || '', null, {});
+  if ((el = q('[data-eqtab]'))) { view.tab = el.dataset.eqtab; return render(); }
+  if (q('#eqLog') || q('#eqLog2')) return recordForm(x.areaId || '', null, {});
   if (q('#eqTask')) return taskForm(x.areaId || '');
   if (q('#eqSuggest')) return applianceTasksSheet(x);
   if (q('#eqPhoto')) return attachFilesSheet({ title: 'Add to ' + x.name, meta: { applianceId: x.id, areaId: '' }, cats: ['Photo', 'Manual', 'Warranty', 'Receipt', 'Other'] });
@@ -122,4 +152,10 @@ document.addEventListener('click', async e => {
     await api('DELETE', '/api/appliances/' + x.id); await load(); go({ name: 'appliances' }); toast('Deleted');
   }
 });
-document.addEventListener('change', e => { if (e.target.id === 'lblSize' && view.name === 'labels') { view.size = e.target.value; render(); } });
+document.addEventListener('input', e => {
+  if (e.target.id !== 'applQ' || view.name !== 'appliances') return;
+  view.q = e.target.value; const pos = e.target.selectionStart; render();
+  const n = document.getElementById('applQ'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) {} }
+});
+document.addEventListener('change', e => {
+  if (view.name === 'appliances' && (e.target.id === 'applPlace' || e.target.id === 'applState')) { view[e.target.id === 'applPlace' ? 'place' : 'state'] = e.target.value; return render(); } if (e.target.id === 'lblSize' && view.name === 'labels') { view.size = e.target.value; render(); } });

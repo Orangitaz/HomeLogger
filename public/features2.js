@@ -71,13 +71,20 @@ function applRow(x) {
     <div class="s">${esc([x.brand, x.model].filter(Boolean).join(' · ') || 'No model yet')}${x.areaId && areaOf(x.areaId) ? ' · ' + esc(areaOf(x.areaId).name) : ''}${locNames(x.locationIds).length ? ' · 📍 ' + esc(locNames(x.locationIds).join(', ')) : ''}</div></div>${x.state === 'retired' ? '<span class="pill">Retired</span>' : w ? '<span class="pill ' + w.cls + '">' + esc(w.txt) + '</span>' : ''}</div>`;
 }
 function renderAppliances() {
-  const list = S.appliances.slice().sort((a, b) => String(a.name).localeCompare(String(b.name)));
-  if (!list.length) return `<div class="empty"><div class="big">🔌</div><p>List your appliances and systems with model, serial number and warranty.<br>Snap the nameplate and the app can read the model and serial for you.</p><button class="btn" id="fabAppl2">Add your first appliance</button></div><button class="fab" id="fabAppl">+</button>`;
+  const all = S.appliances.slice().sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  // Filters: text, place (includes everything inside it) and in use / retired.
+  const qx = String(view.q || '').trim().toLowerCase(), within = view.place ? locWithin(view.place) : null;
+  const list = all.filter(x => (!qx || [x.name, x.brand, x.model, x.serial, x.notes].some(v => String(v || '').toLowerCase().includes(qx)))
+    && (!within || (x.locationIds || []).some(i => within.has(i))) && (!view.state || (view.state === 'retired') === (x.state === 'retired')));
+  if (!all.length) return `<div class="empty"><div class="big">🔌</div><p>List your appliances and systems with model, serial number and warranty.<br>Snap the nameplate and the app can read the model and serial for you.</p><button class="btn" id="fabAppl2">Add your first appliance</button></div><button class="fab" id="fabAppl">+</button>`;
   const soon = list.filter(x => { const w = warrantyInfo(x); return w && w.n >= 0 && w.n <= 90; }).length;
   const used = Object.keys(APPL_CATS).filter(k => list.some(x => catOf(x) === k)), sel = used.includes(view.cat) ? view.cat : '';
   const chips = used.length > 1 ? `<div class="chips" style="margin:0 0 8px"><span class="chip ${sel ? '' : 'on'}" data-cat="">All · ${list.length}</span>${used.map(k => `<span class="chip ${sel === k ? 'on' : ''}" data-cat="${k}">${APPL_CATS[k][0]} ${APPL_CATS[k][1]} · ${list.filter(x => catOf(x) === k).length}</span>`).join('')}</div>` : '';
   const body = (sel ? [sel] : used).map(k => (sel || used.length < 2 ? '' : `<h2>${APPL_CATS[k][0]} ${APPL_CATS[k][1]}</h2>`) + list.filter(x => catOf(x) === k).map(applRow).join('')).join('');
-  return chips + `<div class="actions" style="margin:0 0 8px"><button class="btn sec" data-go="warranties">🛡️ Warranties${soon ? ' · ' + soon + ' ending soon' : ''}</button><button class="btn sec" data-go="labels">🏷️ Labels</button>${LOCAL ? '<button class="btn sec" id="scanLabel">⌖ Scan label</button>' : ''}</div>` + body + '<button class="fab" id="fabAppl">+</button>';
+  const placeOpts = '<option value="">All places</option>' + (typeof locFlat === 'function' ? locFlat('', 0).map(({ l, depth }) => `<option value="${l.id}"${view.place === l.id ? ' selected' : ''}>${'\u00a0\u00a0'.repeat(depth)}${esc(l.name)}</option>`).join('') : '');
+  const filters = `<div class="filters"><input id="applQ" type="search" placeholder="Search appliances and systems" aria-label="Search appliances and systems" value="${esc(view.q || '')}"><select id="applPlace" aria-label="Filter by place">${placeOpts}</select><select id="applState" aria-label="Filter by status"><option value="">In use and retired</option><option value="active"${view.state === 'active' ? ' selected' : ''}>In use</option><option value="retired"${view.state === 'retired' ? ' selected' : ''}>Retired</option></select></div>`;
+  if (!list.length) return filters + '<div class="empty small">No appliances or systems match these filters.</div>';
+  return filters + chips + `<div class="actions" style="margin:0 0 8px"><button class="btn sec" data-go="warranties">🛡️ Warranties${soon ? ' · ' + soon + ' ending soon' : ''}</button><button class="btn sec" data-go="labels">🏷️ Labels</button>${LOCAL ? '<button class="btn sec" id="scanLabel">⌖ Scan label</button>' : ''}</div>` + body + '<button class="fab" id="fabAppl">+</button>';
 }
 function renderWarranties() {
   const withW = S.appliances.filter(x => x.warrantyEnd), none = S.appliances.filter(x => !x.warrantyEnd);

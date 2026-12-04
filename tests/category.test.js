@@ -53,7 +53,7 @@ describe('equipment types', () => {
     const roof = (await s.api('GET', '/api/all')).appliances.find(a => a.name === 'Roof');
     await fresh(s.base + '/#/equipment/' + roof.id); await page.waitForSelector('.hero');
     assert.match(await page.locator('.hero').innerText(), /Structure & Exterior/);
-    await page.click('#eqSuggest'); assert.match(await page.locator('.sheet').innerText(), /Inspect roof and flashing/);
+    await page.click('[data-eqtab=maint]'); await page.click('#eqSuggest'); assert.match(await page.locator('.sheet').innerText(), /Inspect roof and flashing/);
     assert.deepEqual(errors, []);
   });
 });

@@ -22,6 +22,8 @@ One stylesheet in `public/index.html`, no build step. Everything is driven by CS
 - Every screen has an address: `#/<screen>` or `#/<screen>/<id>`. Back/Forward, reload, bookmarks and shared links work. Unknown or broken addresses fall back to the Dashboard.
 - Global search (`searchAll`) covers areas, equipment, tasks, history, projects, inventory, documents and home info. Press `/` to focus it on wide screens; ↑ ↓ Enter to open a result.
 
+- Equipment profiles use the tab strip pattern (`.subnav` with `data-eqtab`); tabs only appear when they have content or an Add action (Expenses only when costs exist).
+
 ## Components (existing class names)
 `.card .row .pill(.ok/.warn/.bad) .chip .btn(.sec/.bad/.sm) .banner .kv .empty .sheet .fab .tabs .grid`.
 

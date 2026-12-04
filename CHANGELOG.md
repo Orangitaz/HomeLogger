@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.11.0
+**Phase 2 of the UX redesign: My Home and Appliances & Systems.** Screens only; no data, sync, server or Android native changes.
+- **Appliance / system profile** now has tabs: Overview, Maintenance, History, Documents, Expenses (only when there are costs) and Details. Overview shows next maintenance, warranty, upkeep spend, and tappable links to its place(s) and contractor, plus recent history and photos.
+- **Places** show a summary (overdue, due soon, appliances & systems, items, money spent) and a photo when one is filed there; appliances & systems are listed first.
+- **My Home**: branches can be collapsed (remembered on this device), and an Appliances & Systems card shows warranty and unplaced counts.
+- **Appliances & Systems list** can be searched and filtered by place (including places inside it) and by in use / retired.
+- Removed the leftover "System / area" row from equipment.
+
 ## 2.10.0
 **Phase 1 of the UX redesign: app shell and navigation.** Screens only; no data, sync, server or Android native changes.
 - Five destinations everywhere: **Dashboard, My Home, Maintenance, Records, More**. Phone bottom bar, tablet icon rail, desktop labeled sidebar.

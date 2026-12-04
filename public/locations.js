@@ -60,14 +60,21 @@ function locStats(id) {
 const locNames = ids => (ids || []).map(i => locOf(i)).filter(Boolean).map(l => l.name);
 
 // ----- My Home screen -----
-function locRow(l, depth) {
-  const st = locStats(l.id), k = LOC_KINDS[l.kind] || LOC_KINDS.room;
+// Branches can be collapsed on My Home; the choice is remembered on this device only.
+const locCollapsed = () => { try { return new Set(JSON.parse(localStorage.getItem('hl-lc')) || []); } catch (e) { return new Set(); } };
+function locToggle(id) { const c = locCollapsed(); c.has(id) ? c.delete(id) : c.add(id); try { localStorage.setItem('hl-lc', JSON.stringify([...c])); } catch (e) {} }
+function locRow(l, depth, nav) {
+  const st = locStats(l.id), k = LOC_KINDS[l.kind] || LOC_KINDS.room, hasKids = !!nav && locKids(l.id).length, shut = hasKids && locCollapsed().has(l.id);
   const bits = [st.rooms ? st.rooms + (st.rooms === 1 ? ' place' : ' places') : '', st.equip ? st.equip + (st.equip === 1 ? ' appliance' : ' appliances') : '', st.inv ? st.inv + ' items' : ''].filter(Boolean).join(' · ');
-  return `<div class="row" data-loc="${l.id}" style="margin-left:${Math.min(depth, 4) * 18}px"><div class="thumb">${esc(locIcon(l))}</div><div class="grow"><div class="t">${esc(l.name)}</div><div class="s">${esc(k.label)}${bits ? ' · ' + esc(bits) : ''}</div></div>
+  return `<div class="row" data-loc="${l.id}" style="margin-left:${Math.min(depth, 4) * 18}px">${hasKids ? `<button class="ltog" data-ltog="${l.id}" aria-expanded="${!shut}" aria-label="${shut ? 'Expand' : 'Collapse'} ${esc(l.name)}">${shut ? '▸' : '▾'}</button>` : nav ? '<span class="ltog"></span>' : ''}<div class="thumb">${esc(locIcon(l))}</div><div class="grow"><div class="t">${esc(l.name)}</div><div class="s">${esc(k.label)}${bits ? ' · ' + esc(bits) : ''}</div></div>
     ${st.over ? '<span class="pill bad">' + st.over + ' overdue</span>' : st.soon ? '<span class="pill warn">' + st.soon + ' due soon</span>' : ''}</div>`;
 }
 function renderMyHome() {
   let h = '<div class="quick"><button data-go="info"><span>🆘</span>Home info</button><button data-go="season"><span>🍂</span>This season</button></div>';
+  if ((S.appliances || []).length) {
+    const act = S.appliances.filter(x => x.state !== 'retired'), soonW = act.filter(x => { const w = warrantyInfo(x); return w && w.n >= 0 && w.n <= 90; }).length, unplaced = act.filter(x => !(x.locationIds || []).length).length;
+    h += `<div class="row" data-go="appliances" role="link" tabindex="0"><div class="thumb">🔌</div><div class="grow"><div class="t">Appliances &amp; Systems · ${act.length}</div><div class="s">${esc([soonW ? soonW + ' warranty ending soon' : '', unplaced ? unplaced + ' not linked to a place' : ''].filter(Boolean).join(' · ') || 'Appliances, HVAC, plumbing, electrical, roof and more')}</div></div><span class="small" aria-hidden="true">›</span></div>`;
+  }
   if (!(S.locations || []).length) {
     h += `<div class="empty"><div class="big">🏡</div><p><b>Set up your home</b><br>Add your house, its floors and rooms, and outdoor spaces. Then link equipment, inventory, maintenance and documents to the places they belong.</p>
       <button class="btn" data-x="quickhouse">Set up my home</button> <button class="btn sec" data-x="newloc">Add one place</button></div>`;
@@ -76,7 +83,7 @@ function renderMyHome() {
     const section = (title, list) => {
       if (!list.length) return '';
       let out = '<h2>' + title + '</h2>';
-      const walk = (l, d) => { if (seen.has(l.id)) return; seen.add(l.id); out += locRow(l, d); locKids(l.id).forEach(k => walk(k, d + 1)); };
+      const walk = (l, d) => { if (seen.has(l.id)) return; seen.add(l.id); out += locRow(l, d, true); if (!locCollapsed().has(l.id)) locKids(l.id).forEach(k => walk(k, d + 1)); };
       list.forEach(l => walk(l, 0));
       return out;
     };
@@ -93,12 +100,17 @@ function renderLocation() {
   const FIELDS = LOC_FIELDS.filter(f => d[f.key]);
   let h = `<div class="hero"><div class="bigic">${esc(locIcon(l))}</div><div class="grow"><div class="big2" style="overflow-wrap:anywhere">${esc(l.name)}</div><div class="small">${esc(k.label)}${locPath(l.id).length > 1 ? ' · ' + esc(locPath(l.id).slice(0, -1).map(x => x.name).join(' › ')) : ''}</div></div>
     <button class="btn sec sm" id="editLoc">Edit</button></div>`;
+  { const st = locStats(l.id), spent = itemsAt('records', l.id).reduce((a, r) => a + recCost(r), 0), photo = itemsAt('documents', l.id, false).find(d => (d.mime || '').startsWith('image/'));
+    const bits = [st.over ? `<span class="pill bad">${st.over} overdue</span>` : '', st.soon ? `<span class="pill warn">${st.soon} due soon</span>` : '', st.equip ? `<span class="pill">${st.equip === 1 ? '1 appliance or system' : st.equip + ' appliances &amp; systems'}</span>` : '', st.inv ? `<span class="pill">${st.inv} item${st.inv === 1 ? '' : 's'}</span>` : '', spent ? `<span class="pill">${money(spent)} spent</span>` : ''].filter(Boolean);
+    if (photo) h += `<img class="locphoto" data-doc="${photo.id}" src="${fileUrl(photo.fileId)}" alt="${esc(photo.title)}">`;
+    h += (bits.length ? '<div class="chips" style="margin:0 0 10px">' + bits.join(' ') + '</div>' : ''); }
   if (FIELDS.length || l.notes) h += `<div class="card" style="margin-bottom:10px"><dl class="kv">${FIELDS.map(f => `<dt>${esc(f.label)}</dt><dd>${esc(d[f.key])}</dd>`).join('')}${l.notes ? '<dt>Notes</dt><dd>' + esc(l.notes) + '</dd>' : ''}</dl></div>`;
   const kids = locKids(l.id);
   h += `<h2>Places inside</h2>` + (kids.length ? kids.map(x => locRow(x, 0)).join('') : '<div class="small" style="margin-bottom:8px">Nothing inside yet.</div>');
   h += '<div class="actions" style="margin:0 0 6px"><button class="btn sec" data-x="newloc" data-parent="' + l.id + '">+ Add a place here</button><button class="btn sec" data-x="quickrooms" data-parent="' + l.id + '">+ Several rooms</button></div>';
   let any = false;
-  for (const t of LOC_TYPES) {
+  const ORDER = ['appliances', 'tasks', 'records', 'documents', 'belongings', 'projects', 'facts'];
+  for (const t of LOC_TYPES.slice().sort((p, q) => (ORDER.indexOf(p.col) + 1 || 99) - (ORDER.indexOf(q.col) + 1 || 99))) {
     const items = itemsAt(t.col, l.id);
     if (!items.length) continue; any = true;
     h += `<h2>${t.icon} ${t.label} · ${items.length}</h2>` + items.slice(0, 12).map(x => locItemRow(t, x)).join('') + (items.length > 12 ? `<div class="small" style="margin:2px 2px 8px">+ ${items.length - 12} more</div>` : '');
@@ -281,3 +293,9 @@ document.addEventListener('click', e => {
     return x === 'quickhouse' ? quickHouseSheet() : x === 'quickrooms' ? quickRoomsSheet(parent) : newLocationMenu(parent);
   }
 });
+
+// Collapse / expand a branch without opening the place.
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-ltog]'); if (!t) return;
+  e.stopImmediatePropagation(); locToggle(t.dataset.ltog); render();
+}, true);
