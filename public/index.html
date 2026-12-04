@@ -844,13 +844,15 @@ function docWhere(d) {
   return n.slice(0, 3).join(', ');
 }
 const docLinked = d => !!(d.applianceId || d.belongingId || d.projectId || d.recordId || d.factId || d.areaId || (d.locationIds || []).length);
+const docKey = d => d.size > 0 && d.fileName ? String(d.fileName).toLowerCase() + '|' + d.size : '';
+const dupDocs = () => { const n = {}; for (const d of S.documents) { const k = docKey(d); if (k) n[k] = (n[k] || 0) + 1; } return d => !!docKey(d) && n[docKey(d)] > 1; };
 function docList() {
   const cat = view.cat || 'all', f = view.df || 'all', q = (view.dq || '').toLowerCase().trim();
-  const soon = d => d.expires && days(d.expires) <= 60;
+  const soon = d => d.expires && days(d.expires) <= 60, isDup = dupDocs();
   return S.documents.filter(d => (cat === 'all' || d.category === cat)
-      && (f === 'all' || (f === 'expiring' && soon(d)) || (f === 'unlinked' && !docLinked(d)))
+      && (f === 'all' || (f === 'expiring' && soon(d)) || (f === 'unlinked' && !docLinked(d)) || (f === 'duplicates' && isDup(d)))
       && (!q || [d.title, d.category, d.notes, d.fileName, docWhere(d)].some(x => String(x || '').toLowerCase().includes(q))))
-    .sort((x, y) => f === 'expiring' ? String(x.expires).localeCompare(String(y.expires)) : x.createdAt < y.createdAt ? 1 : -1);
+    .sort((x, y) => f === 'duplicates' ? docKey(x).localeCompare(docKey(y)) : f === 'expiring' ? String(x.expires).localeCompare(String(y.expires)) : x.createdAt < y.createdAt ? 1 : -1);
 }
 function docListHtml() {
   const list = docList();
@@ -859,15 +861,15 @@ function docListHtml() {
 function renderDocs() {
   const cat = view.cat || 'all', f = view.df || 'all';
   const cats = ['all', ...DOC_CATS.filter(c => S.documents.some(d => d.category === c))];
-  const nExp = S.documents.filter(d => d.expires && days(d.expires) <= 60).length, nUn = S.documents.filter(d => !docLinked(d)).length;
+  const nExp = S.documents.filter(d => d.expires && days(d.expires) <= 60).length, nUn = S.documents.filter(d => !docLinked(d)).length, nDup = S.documents.filter(dupDocs()).length;
   return `<input id="dq" type="search" placeholder="Search documents…" value="${esc(view.dq || '')}" style="margin-bottom:8px">`
     + '<div class="chips">' + cats.map(c => `<span class="chip ${cat === c ? 'on' : ''}" data-cat="${c}">${c === 'all' ? 'All' : c}</span>`).join('') + '</div>'
-    + '<div class="chips">' + [['all', 'Everything'], ['expiring', 'Expiring (' + nExp + ')'], ['unlinked', 'Not filed to anything (' + nUn + ')']].map(([k, l]) => `<span class="chip ${f === k ? 'on' : ''}" data-df="${k}">${l}</span>`).join('') + '</div>'
+    + '<div class="chips">' + [['all', 'Everything'], ['expiring', 'Expiring (' + nExp + ')'], ['unlinked', 'Not filed to anything (' + nUn + ')'], ...(nDup ? [['duplicates', 'Possible duplicates (' + nDup + ')']] : [])].map(([k, l]) => `<span class="chip ${f === k ? 'on' : ''}" data-df="${k}">${l}</span>`).join('') + '</div>'
     + `<div class="small" id="docCount" style="margin:0 2px 6px">${docList().length} of ${S.documents.length} documents</div><div id="docList">${docListHtml()}</div><button class="fab" id="fabDoc">+</button>`;
 }
 
 function renderSearch() {
-  return `<input id="q" placeholder="Search tasks, work, documents, areas…" value="${esc(view.q || '')}" autofocus><div id="results" style="margin-top:14px"></div>`;
+  return `<input id="q" placeholder="Search tasks, work, documents, places…" value="${esc(view.q || '')}" autofocus><div id="results" style="margin-top:14px"></div>`;
 }
 function runSearch(q) {
   q = q.toLowerCase().trim();

@@ -46,3 +46,57 @@ describe('every screen, three widths', () => {
     assert.deepEqual(bad, []); assert.deepEqual(errs, []);
   });
 });
+
+describe('every screen in phone (local) mode', () => {
+  let s, br, page, errs = [];
+  before(async () => {
+    s = await startServer(); br = await chromium.launch();
+    page = await (await br.newContext({ viewport: { width: 390, height: 800 } })).newPage();
+    await page.addInitScript(() => { window.AndroidBridge = { printPage() {}, scanBarcode() {}, ocrImage() {} }; });
+    page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error' && !/404/.test(m.text())) errs.push(m.text()); });
+    await page.goto(s.base + '/#/home'); await page.waitForSelector('#nav');
+  });
+  after(async () => { await br.close(); await s.stop(); });
+  test('screens open with data and no errors', async () => {
+    const ids = await page.evaluate(async () => {
+      const A = (m, u, b) => api(m, u, b);
+      const room = await A('POST', '/api/locations', { name: 'Kitchen', kind: 'room' });
+      const ap = await A('POST', '/api/appliances', { name: 'Dishwasher', locationIds: [room.id], category: 'kitchen' });
+      const con = await A('POST', '/api/contacts', { name: 'Joe', trade: 'Plumber' });
+      const t = await A('POST', '/api/tasks', { title: 'Clean filter', intervalMonths: '1', nextDue: new Date().toISOString().slice(0, 10), applianceId: ap.id, contactId: con.id });
+      await A('POST', '/api/tasks/' + t.id + '/done', { cost: 25 });
+      const pr = await A('POST', '/api/projects', { title: 'Remodel', budget: 1000 });
+      await A('POST', '/api/belongings', { name: 'TV', value: 500 });
+      await A('POST', '/api/facts', { title: 'Water shutoff', category: 'Shutoffs', value: 'Basement' });
+      await load();
+      return { room: room.id, ap: ap.id, con: con.id, t: t.id, pr: pr.id };
+    });
+    const routes = ['home', 'myhome', 'location/' + ids.room, 'equipment/' + ids.ap, 'appliances', 'maintenance', 'task/' + ids.t, 'projects', 'project/' + ids.pr, 'belongings', 'docs', 'expenses', 'contacts', 'contact/' + ids.con, 'report', 'info', 'season', 'warranties', 'labels', 'settings', 'search'];
+    for (const r of routes) {
+      await page.goto('about:blank'); await page.goto(s.base + '/#/' + r);
+      await page.waitForFunction(() => document.getElementById('app') && document.getElementById('app').innerText.trim().length > 0);
+      await page.waitForTimeout(200);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) <= 1, true, r);
+    }
+    for (const k of ['costs', 'register', 'insurance', 'projects', 'directory', 'maintenance']) {
+      await page.goto('about:blank'); await page.goto(s.base + '/#/report'); await page.waitForSelector('[data-rpk=' + k + ']'); await page.click('[data-rpk=' + k + ']');
+      await page.waitForSelector('#rpBack');
+    }
+    assert.deepEqual(errs, []);
+  });
+});
+
+describe('documents: possible duplicates; home info categories', () => {
+  let s, br, page; before(async () => { s = await startServer(); br = await chromium.launch(); page = await br.newPage(); });
+  after(async () => { await br.close(); await s.stop(); });
+  test('same file name and size shows under Possible duplicates; new fact categories are kept', async () => {
+    for (const t of ['A', 'B']) await s.api('POST', '/api/documents', { title: 'Deed ' + t, fileName: 'deed.pdf', size: 1234, category: 'Other' });
+    await s.api('POST', '/api/documents', { title: 'Other', fileName: 'x.pdf', size: 9, category: 'Other' });
+    const f = await s.api('POST', '/api/facts', { title: 'Kitchen breaker', category: 'Electrical panel', value: '#12' });
+    assert.equal(f.category, 'Electrical panel');
+    await page.goto(s.base + '/#/docs'); await page.waitForSelector('[data-df=duplicates]');
+    assert.match(await page.textContent('[data-df=duplicates]'), /\(2\)/);
+    await page.click('[data-df=duplicates]'); await page.waitForFunction(() => /2 of 3/.test(document.getElementById('docCount').textContent));
+    await page.goto('about:blank'); await page.goto(s.base + '/#/info'); await page.waitForSelector('text=Kitchen breaker');
+  });
+});

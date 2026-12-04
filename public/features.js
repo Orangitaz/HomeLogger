@@ -68,16 +68,18 @@ function suggestSheet(areaId) {
 }
 
 // ---------- Home info (shutoffs, paint, sizes, contacts) ----------
-const FACT_CATS = [['Shutoffs', '🚨'], ['Paint & finishes', '🎨'], ['Sizes & specs', '📐'], ['Contacts', '📞'], ['Codes & access', '🔑'], ['Other', '📝']];
+const FACT_CATS = [['Shutoffs', '🚨'], ['Paint & finishes', '🎨'], ['Sizes & specs', '📐'], ['Electrical panel', '🔌'], ['Utilities & network', '📡'], ['Contacts', '📞'], ['Codes & access', '🔑'], ['Other', '📝']];
 const FACT_QUICK = {
   'Shutoffs': ['Main water shutoff', 'Gas shutoff', 'Electrical panel (main breaker)', 'Water heater shutoff', 'Irrigation shutoff', 'Furnace power switch', 'Washing machine valves'],
+  'Electrical panel': ['Breaker 1', 'Breaker 2', 'Kitchen outlets breaker', 'Garage breaker', 'Furnace breaker', 'Main panel location'],
+  'Utilities & network': ['Electric account number', 'Water / sewer account', 'Gas account', 'Internet provider', 'Router location', 'Trash pickup day'],
   'Paint & finishes': ['Living room paint', 'Kitchen paint', 'Bedroom paint', 'Exterior paint', 'Trim paint', 'Cabinet finish', 'Flooring'],
   'Sizes & specs': ['Furnace filter size', 'Fridge water filter model', 'Light bulb types', 'Smoke alarm model', 'Garage door opener model'],
   'Contacts': ['Plumber', 'Electrician', 'HVAC company', 'Handyman', 'Insurance agent', 'Utility company', 'HOA / property manager'],
   'Codes & access': ['Alarm code', 'Garage keypad code', 'Wi-Fi network and password', 'Lockbox code'],
   'Other': [],
 };
-const factIcon = c => (FACT_CATS.find(x => x[0] === c) || FACT_CATS[5])[1];
+const factIcon = c => (FACT_CATS.find(x => x[0] === c) || FACT_CATS[FACT_CATS.length - 1])[1];
 const factPhotos = f => S.documents.filter(d => d.factId === f.id);
 
 function factRow(f) {

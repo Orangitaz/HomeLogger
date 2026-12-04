@@ -3,15 +3,20 @@
 Self-hosted home maintenance, upgrades and document storage. Runs on TrueNAS (custom app) as a single container with no dependencies.
 
 ## Features
-- Areas/systems (HVAC, roof, water heater, kitchen…) each with a dashboard, tasks, history, documents and info (model, serial, warranty)
-- Recurring maintenance tasks; marking done rolls the next date forward and logs history
-- Log maintenance, repairs and upgrades with vendor, parts, notes and attached receipts/photos
-- Document library (deed, insurance, permits, inspections, manuals) with categories and expiry reminders
-- Home info page (shutoff locations with photos, paint colors, sizes, contacts), suggested starter tasks, upgrade projects with checklist/budget/photos, optional costs, printable history report
-- Barcode scanning for belongings (Android; product name looked up at upcitemdb.com)
-- Appliance register (model, serial, warranty, nameplate photo; reads the nameplate on Android) with a warranties view, a seasonal "This season" checklist on the Home screen, and a room-by-room belongings inventory for insurance (CSV export, includable in the report)
-- Android app: read receipts from a photo (on the phone), print/save the report as PDF
-- Search across everything, backup/restore, 14 automatic daily backups, maintenance with priorities, custom repeats, skip/snooze and history, daily reminders via ntfy or webhook, a `/api/status` summary for Home Assistant
+- **Dashboard** you can customize: what needs attention, coming up, this season, rooms, projects, recent work, spending.
+- **My Home**: buildings, floors, rooms and outdoor places. Everything (appliances, tasks, history, documents, inventory, projects, home info) can be filed to a place, and moved without losing history.
+- **Maintenance**: recurring tasks (daily to yearly or custom), priorities, estimated cost, skip/snooze, history that is never overwritten, suggested starter tasks. Reminders by ntfy, webhook or Home Assistant; native notifications on Android.
+- **Appliances & Systems**: profiles with model, serial, warranty, nameplate photo, service history, linked contractor, and printable QR labels that open the item.
+- **Projects**: status, checklist, budget lines vs actual spending, before/after photos.
+- **Inventory** for insurance: values, photos, barcode scanning (Android), CSV export and a printable report.
+- **Documents**: library with categories, expiry reminders, previews, filters (expiring, not filed, possible duplicates).
+- **Expenses**: every cost from your history, totals by year, category, place, project and contractor.
+- **Contacts**: plumbers, electricians, insurance and more, linked to the work they did.
+- **Home info**: shutoffs, electrical panel/breakers, utilities and network, paint, sizes, with photos.
+- **Reports**: printable / PDF / CSV: home binder, maintenance, costs, appliance register, insurance inventory, projects, contact directory.
+- **Settings**: backups, sync, reminders, Home Assistant, security and activity (password status, recent activity, data check).
+- Optional **Home Assistant** (live sensor values on places and appliances). Works fully without it.
+- Search across everything; light and dark themes; phone, tablet and desktop layouts; Android app that keeps data on the phone and can sync with the server.
 
 ## Run
 ```

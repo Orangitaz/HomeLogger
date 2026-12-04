@@ -398,7 +398,7 @@ function renderSeason() {
   const cur = seasonOf(), s = view.season || cur, items = seasonItems(s), done = items.filter(i => i.done).length;
   return '<div class="chips">' + Object.entries(SEASONS).map(([k, v]) => `<span class="chip ${k === s ? 'on' : ''}" data-season="${k}">${v.icon} ${v.name}${k === cur ? ' (now)' : ''}</span>`).join('') + '</div>'
     + `<h2>${SEASONS[s].icon} ${SEASONS[s].name} jobs · ${done} of ${items.length}</h2>${bar(items.length ? Math.round(100 * done / items.length) : 0)}` + items.map(seasonBox).join('')
-    + '<p class="small">Ticks reset each year. These are general suggestions for a house in the northern hemisphere; add your own recurring jobs as tasks on an area.</p>';
+    + '<p class="small">Ticks reset each year. These are general suggestions for a house in the northern hemisphere; add your own recurring jobs as tasks.</p>';
 }
 
 // ---------- Search additions ----------

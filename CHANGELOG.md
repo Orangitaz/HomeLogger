@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.9.1
+**Audit fixes** (checked every phase against the original plan).
+- Documents: new **Possible duplicates** filter (same file name and size).
+- Home info: new **Electrical panel** (breaker directory) and **Utilities & network** categories with quick-add suggestions.
+- README rewritten for the current sections; leftover "area" wording removed from the search box and seasonal checklist.
+- New tests: every screen in phone (local) mode, duplicates filter, new categories.
+
 ## 2.9.0
 **Final polish.**
 - My Home no longer shows a leftover "Systems & areas" section or an "Add area" button; the unused area code is removed.
