@@ -29,12 +29,15 @@ describe('app shell', () => {
 
   test('phone: bottom bar shows, sidebar and top search are hidden; Menu lists every section', async () => {
     assert.ok(await vis('#nav')); assert.equal(await vis('#side'), false); assert.equal(await vis('.gs'), false);
-    await page.click('#nav button[data-v=more]');
-    const labels = await page.locator('.more-grid button').allInnerTexts();
-    for (const t of ['Dashboard', 'My Home', 'Appliances & Systems', 'Projects', 'Inventory', 'Documents', 'Reports', 'Settings']) assert.ok(labels.some(l => l.includes(t)), t);
-    await page.click('.more-grid button[data-v=appliances]');
-    await page.waitForSelector('text=Zanussi Dishwasher');
-    assert.match(page.url(), /#\/appliances$/);
+    const labels = await page.locator('#nav button').allInnerTexts();
+    assert.deepEqual(labels.map(l => l.trim()), ['Dashboard', 'My Home', 'Maintenance', 'Records', 'More']);
+    // every former top-level screen is still reachable from the five destinations
+    await page.click('#nav button[data-v=myhome]'); await page.click('.subnav [data-go=appliances]');
+    await page.waitForSelector('text=Zanussi Dishwasher'); assert.match(page.url(), /#\/appliances$/);
+    await page.click('#nav button[data-v=records]'); await page.waitForSelector('.row[data-go]');
+    const hub = await page.locator('#app').innerText();
+    for (const t of ['Documents', 'Inventory', 'Projects', 'Expenses', 'Contacts', 'Home information', 'Reports']) assert.match(hub, new RegExp(t), t);
+    await page.click('#nav button[data-v=more]'); await page.click('.row[data-go=settings] >> nth=0'); await page.waitForSelector('a[href="/api/backup/full"]');
   });
 
   test('tablet and desktop: sidebar replaces the bottom bar; wide screens show labels and the search box', async () => {
@@ -113,5 +116,51 @@ describe('app shell', () => {
       }
     }
     assert.deepEqual(errors, []);
+  });
+});
+
+describe('five destinations: routes, highlighting, search, Add', () => {
+  let s, br, page, errs = []; const fresh = async u => { await page.goto('about:blank'); await page.goto(u); };
+  before(async () => {
+    s = await startServer();
+    const room = await s.api('POST', '/api/locations', { name: 'Study', kind: 'room' });
+    const ap = await s.api('POST', '/api/appliances', { name: 'Heat pump', locationIds: [room.id] });
+    s.ids = { room: room.id, ap: ap.id };
+    br = await chromium.launch(); page = await (await br.newContext({ viewport: { width: 390, height: 800 } })).newPage();
+    page.on('pageerror', e => errs.push(e.message));
+  });
+  after(async () => { await br.close(); await s.stop(); });
+  test('every old route still opens and lights the right destination', async () => {
+    const map = { home: 'home', myhome: 'myhome', appliances: 'myhome', warranties: 'myhome', labels: 'myhome', maintenance: 'maintenance', projects: 'records', belongings: 'records', docs: 'records', expenses: 'records', contacts: 'records', info: 'records', report: 'records', records: 'records', more: 'more', settings: 'more', season: 'home', search: 'home' };
+    map['location/' + s.ids.room] = 'myhome'; map['equipment/' + s.ids.ap] = 'myhome';
+    for (const [r, dest] of Object.entries(map)) {
+      await fresh(s.base + '/#/' + r); await page.waitForSelector('#nav button');
+      await page.waitForFunction(() => document.getElementById('app').innerText.trim().length > 0);
+      assert.equal(await page.getAttribute('#nav button[aria-current=page]', 'data-v'), dest, r);
+    }
+    assert.deepEqual(errs, []);
+  });
+  test('phone search button opens the search box and finds things; Escape closes', async () => {
+    await fresh(s.base + '/#/home'); await page.waitForSelector('#hdrSearch');
+    assert.equal(await page.isVisible('#gs'), false);
+    await page.click('#hdrSearch'); assert.equal(await page.isVisible('#gs'), true);
+    await page.fill('#gs', 'heat pump'); await page.waitForSelector('#gsr .it');
+    await page.click('#gsr .it'); await page.waitForSelector('.hero >> text=Heat pump');
+    assert.match(page.url(), /#\/equipment\//);
+    assert.equal(await page.isVisible('#gs'), false);
+  });
+  test('only one Add control is visible at each size', async () => {
+    await fresh(s.base + '/#/home'); await page.waitForSelector('#nav button');
+    const vis = async () => [await page.isVisible('#hdrAdd'), await page.isVisible('#fabGlobal')].filter(Boolean).length;
+    assert.equal(await vis(), 1);
+    await page.setViewportSize({ width: 820, height: 800 }); assert.equal(await vis(), 1);
+    await page.setViewportSize({ width: 1280, height: 800 }); assert.equal(await vis(), 1);
+  });
+  test('More shortcuts open Settings at the right card; Records rows open each module', async () => {
+    await fresh(s.base + '/#/more'); await page.waitForSelector('.row[data-focus]');
+    await page.click('.row[data-focus=security]'); await page.waitForSelector('#secCard'); assert.match(page.url(), /#\/settings$/);
+    await fresh(s.base + '/#/records');
+    for (const v of ['docs', 'belongings', 'projects', 'expenses', 'contacts', 'info', 'report']) { await page.click('.row[data-go=' + v + ']'); assert.match(page.url(), new RegExp('#/' + v + '$')); await page.goBack(); await page.waitForSelector('.row[data-go=docs]'); }
+    assert.deepEqual(errs, []);
   });
 });

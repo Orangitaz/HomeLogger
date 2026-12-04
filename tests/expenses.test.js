@@ -59,8 +59,8 @@ describe('expenses and budget screens', () => {
     const r = (await s.api('GET', '/api/all')).records.find(x => x.title === 'Light bulbs');
     assert.equal(r.cost, 12.5); assert.equal(r.type, 'supplies');
   });
-  test('Expenses is in the menu', async () => {
-    await fresh(s.base + '/'); await page.waitForSelector('#side button');
-    assert.match(await page.innerText('#side'), /Expenses/);
+  test('Expenses is reachable from the Records hub', async () => {
+    await fresh(s.base + '/#/records'); await page.waitForSelector('[data-go=expenses]');
+    await page.click('[data-go=expenses]'); await page.waitForSelector('#app *'); assert.match(page.url(), /#\/expenses$/);
   });
 });

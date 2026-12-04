@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.10.0
+**Phase 1 of the UX redesign: app shell and navigation.** Screens only; no data, sync, server or Android native changes.
+- Five destinations everywhere: **Dashboard, My Home, Maintenance, Records, More**. Phone bottom bar, tablet icon rail, desktop labeled sidebar.
+- New **Records** hub (Documents, Inventory, Projects, Expenses, Contacts, Home information, Reports, with real counts) and **More** hub (Settings and backups, Sync, Reminders, Home Assistant, Security and activity; shortcuts open Settings at the right card).
+- **My Home** has a Places / Appliances & Systems strip; **Records** has a strip across its modules. Warranties and QR labels sit under Appliances & Systems.
+- Search on the phone: a search button in the header (the Search tab is gone to make room for the five destinations).
+- Breadcrumbs now follow the new structure (for example Dashboard › My Home › Appliances & Systems › Dishwasher).
+- New small inline SVG icon set for the navigation.
+- Every existing route still works (`#/appliances`, `#/docs`, `#/settings`, `#/equipment/<id>` for QR labels, and so on); new routes `#/records` and `#/more`.
+
 ## 2.9.1
 **Audit fixes** (checked every phase against the original plan).
 - Documents: new **Possible duplicates** filter (same file name and size).

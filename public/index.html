@@ -23,7 +23,7 @@ header h1{font-size:20px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text
 main{max-width:900px;margin:0 auto;padding:16px}
 nav.bot{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom));z-index:5}
 nav.bot button{flex:1;background:none;border:0;color:var(--mut);padding:6px;font-size:11px;cursor:pointer}
-nav.bot button span{display:block;font-size:22px}
+nav.bot button .ic{display:block;margin:0 auto 2px;width:24px;height:24px}
 nav.bot button.on{color:var(--acc-t)}
 nav.bot button{position:relative}
 nav.bot button.upd::after{content:'';position:absolute;top:4px;left:calc(50% + 10px);width:9px;height:9px;border-radius:50%;background:var(--bad)}
@@ -116,6 +116,15 @@ label.pick input{width:auto;padding:0;border:0;background:none;margin-top:3px;fl
 .side-h{display:flex;align-items:center;gap:10px;padding:18px 18px 10px;font-weight:700;font-size:18px}
 #side button{display:flex;align-items:center;gap:12px;width:calc(100% - 16px);margin:2px 8px;padding:10px 12px;background:none;border:0;border-radius:12px;color:var(--mut);font-size:15px;cursor:pointer;text-align:left;position:relative}
 #side button span{font-size:19px;width:24px;text-align:center}
+#side button .ic{width:22px;height:22px;flex:none}
+.ic{vertical-align:middle}
+#hdrSearch{display:inline-flex;align-items:center;justify-content:center}
+#hdrSearch .ic{width:22px;height:22px}
+.subnav{display:flex;gap:6px;overflow-x:auto;margin:0 0 12px;padding-bottom:2px;scrollbar-width:thin}
+.subnav button{flex:none;background:var(--card2);border:1px solid var(--line);color:var(--tx);border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;cursor:pointer;min-height:40px}
+.subnav button.on{border-color:var(--acc);color:var(--acc-t);font-weight:650}
+header.gs-open{flex-wrap:wrap}
+header.gs-open .gs{display:block;width:100%;order:10}
 #side button:hover{background:var(--card2);color:var(--tx)}
 #side button.on{background:color-mix(in srgb,var(--acc) 16%,transparent);color:var(--acc-t);font-weight:650}
 #side button.upd::after{content:'';width:8px;height:8px;border-radius:50%;background:var(--bad);margin-left:auto}
@@ -130,6 +139,7 @@ label.pick input{width:auto;padding:0;border:0;background:none;margin-top:3px;fl
   #side .side-h{justify-content:center;padding:12px 0}
   nav.bot{display:none}
   .gs{display:block}
+  #hdrSearch{display:none}
   .crumbs{display:flex}
   .fab{bottom:24px}.toast{bottom:24px}
   main{max-width:1100px;padding:24px}
@@ -160,18 +170,15 @@ main .fab{display:none!important}
 <header>
   <button class="ib" id="back" style="display:none" aria-label="Back">‹</button>
   <div class="hd"><div class="crumbs" id="crumbs" aria-label="Breadcrumb"></div><h1 id="title">HomeLogger</h1></div>
+  <button class="ib" id="hdrSearch" aria-label="Search" aria-expanded="false" aria-controls="gs"></button>
   <button class="btn" id="hdrAdd" aria-label="Add something">＋ Add</button>
   <div class="gs"><input id="gs" type="search" placeholder="Search everything  ( / )" aria-label="Search everything" autocomplete="off"><div id="gsr" role="listbox"></div></div>
 </header>
 <main id="app"></main>
-<nav class="bot" id="nav" aria-label="Main">
-  <button data-v="home"><span>📊</span>Dashboard</button>
-  <button data-v="docs"><span>📁</span>Documents</button>
-  <button data-v="search"><span>🔍</span>Search</button>
-  <button data-v="more"><span>☰</span>More</button>
-</nav>
+<nav class="bot" id="nav" aria-label="Main"></nav>
 <button class="fab" id="fabGlobal" aria-label="Add">+</button>
 
+<script src="icons.js"></script>
 <script src="core/schema.js"></script>
 <script src="core/schedule.js"></script>
 <script src="features.js"></script>
@@ -187,6 +194,7 @@ main .fab{display:none!important}
 <script src="contacts.js"></script>
 <script src="ha.js"></script>
 <script src="reports.js"></script>
+<script src="records.js"></script>
 <script src="add.js"></script>
 <script>
 'use strict';
@@ -911,13 +919,15 @@ function renderSettings() {
 
 // Sections of the app. Maintenance, Expenses and Contacts join this list in later releases, when they have real screens.
 const SECTIONS = [
-  { v: 'home', i: '📊', t: 'Dashboard' }, { v: 'myhome', i: '🏡', t: 'My Home' }, { v: 'maintenance', i: '🔧', t: 'Maintenance' }, { v: 'appliances', i: '🔌', t: 'Appliances & Systems' },
-  { v: 'projects', i: '🏗️', t: 'Projects' }, { v: 'belongings', i: '🛋️', t: 'Inventory' }, { v: 'docs', i: '📁', t: 'Documents' },
-  { v: 'expenses', i: '💵', t: 'Expenses' }, { v: 'contacts', i: '📇', t: 'Contacts' }, { v: 'report', i: '📄', t: 'Reports' }, { v: 'settings', i: '⚙️', t: 'Settings' },
+  { v: 'home', ic: 'dashboard', t: 'Dashboard' }, { v: 'myhome', ic: 'house', t: 'My Home' }, { v: 'maintenance', ic: 'wrench', t: 'Maintenance' },
+  { v: 'records', ic: 'folder', t: 'Records' }, { v: 'more', ic: 'more', t: 'More' },
 ];
-const ROOTS = [...SECTIONS.map(x => x.v), 'search'];
-const SECTION_OF = { contact: 'contacts', task: 'maintenance', equipment: 'appliances', labels: 'appliances', location: 'myhome', area: 'myhome', info: 'myhome', project: 'projects', warranties: 'appliances', season: 'home', search: 'home' };
-const TITLES = { contacts: 'Contacts', contact: 'Contact', expenses: 'Expenses', task: 'Task', maintenance: 'Maintenance', equipment: 'Appliance or system', labels: 'Labels', location: 'Place', home: 'Dashboard', myhome: 'My Home', docs: 'Documents', search: 'Search', settings: 'Settings', info: 'Home info', projects: 'Projects', report: 'Reports', appliances: 'Appliances & Systems', warranties: 'Warranties', belongings: 'Inventory', season: 'This season' };
+// Screens that used to be top-level sections are still valid routes; they now sit under one of the five destinations.
+const ROOTS = [...SECTIONS.map(x => x.v), 'search', 'appliances', 'projects', 'belongings', 'docs', 'expenses', 'contacts', 'report', 'settings'];
+const SECTION_OF = { contact: 'records', contacts: 'records', task: 'maintenance', equipment: 'myhome', appliances: 'myhome', labels: 'myhome', warranties: 'myhome', location: 'myhome', area: 'myhome', info: 'records', project: 'records', projects: 'records', belongings: 'records', docs: 'records', expenses: 'records', report: 'records', settings: 'more', season: 'home', search: 'home' };
+// Detail and secondary screens show their list screen as the middle breadcrumb.
+const PARENT_OF = { equipment: 'appliances', labels: 'appliances', warranties: 'appliances', contact: 'contacts', project: 'projects' };
+const TITLES = { records: 'Records', more: 'More', contacts: 'Contacts', contact: 'Contact', expenses: 'Expenses', task: 'Task', maintenance: 'Maintenance', equipment: 'Appliance or system', labels: 'Labels', location: 'Place', home: 'Dashboard', myhome: 'My Home', docs: 'Documents', search: 'Search', settings: 'Settings', info: 'Home info', projects: 'Projects', report: 'Reports', appliances: 'Appliances & Systems', warranties: 'Warranties', belongings: 'Inventory', season: 'This season' };
 const sectionOf = n => SECTION_OF[n] || n;
 function viewTitle(v) {
   if (v.name === 'area') return (areaOf(v.id) || {}).name || 'Area';
@@ -933,22 +943,19 @@ function crumbList(v) {
   if (sec !== 'home') out.push({ t: 'Dashboard', v: 'home' });
   if (sec !== v.name) out.push({ t: TITLES[sec] || '', v: sec });
   else if (v.name === 'home') return [];
+  if (PARENT_OF[v.name] && PARENT_OF[v.name] !== sec) out.push({ t: TITLES[PARENT_OF[v.name]], v: PARENT_OF[v.name] });
   if (v.name === 'location') locPath(v.id).slice(0, -1).forEach(l => out.push({ t: l.name, loc: l.id }));
   out.push({ t: viewTitle(v) });
   return out;
 }
 function renderShell() {
-  document.body.classList.toggle('noadd', ['settings', 'report', 'search', 'labels'].includes(view.name));
+  document.body.classList.toggle('noadd', ['settings', 'report', 'search', 'labels', 'more'].includes(view.name));
   const sec = sectionOf(view.name);
-  $('#side').innerHTML = '<div class="side-h"><span>🏠</span><b>HomeLogger</b></div>' + SECTIONS.map(x => `<button data-v="${x.v}" title="${x.t}" aria-label="${x.t}"${x.v === sec ? ' aria-current="page"' : ''} class="${x.v === sec ? 'on' : ''}${x.v === 'settings' && UPDATE ? ' upd' : ''}"><span>${x.i}</span><em>${x.t}</em></button>`).join('');
-  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.v === (sec === 'home' && view.name === 'search' ? 'search' : ['home', 'docs'].includes(sec) ? sec : 'more' )));
+  $('#side').innerHTML = '<div class="side-h"><span>🏠</span><b>HomeLogger</b></div>' + SECTIONS.map(x => `<button data-v="${x.v}" title="${x.t}" aria-label="${x.t}"${x.v === sec ? ' aria-current="page"' : ''} class="${x.v === sec ? 'on' : ''}${x.v === 'more' && UPDATE ? ' upd' : ''}">${ico(x.ic)}<em>${x.t}</em></button>`).join('');
+  $('#nav').innerHTML = SECTIONS.map(x => `<button data-v="${x.v}"${x.v === sec ? ' aria-current="page"' : ''} class="${x.v === sec ? 'on' : ''}${x.v === 'more' && UPDATE ? ' upd' : ''}">${ico(x.ic)}${x.t}</button>`).join('');
+  $('#hdrSearch').innerHTML = ico('search');
   const cr = crumbList(view);
   $('#crumbs').innerHTML = cr.map((c, i) => c.loc ? `<a data-crumb-loc="${c.loc}" href="${hashOf({ name: 'location', id: c.loc })}">${esc(c.t)}</a><span class="sep">›</span>` : c.v ? `<a data-crumb="${c.v}" href="${hashOf({ name: c.v })}">${esc(c.t)}</a><span class="sep">›</span>` : `<span aria-current="page">${esc(c.t)}</span>`).join('');
-}
-function openMore() {
-  const sec = sectionOf(view.name);
-  sheet(`<h3>Menu</h3><div class="more-grid">${SECTIONS.map(x => `<button data-v="${x.v}" class="${x.v === sec ? 'on' : ''}"><span>${x.i}</span>${x.t}${x.v === 'settings' && UPDATE ? ' 🔴' : ''}</button>`).join('')}</div>`,
-    el => el.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { el.close(); navTo(b.dataset.v); }));
 }
 function navTo(name) { stack.length = 0; view = { name }; window.scrollTo(0, 0); render(); }
 
@@ -982,9 +989,11 @@ function render() {
   $('#title').textContent = viewTitle(view);
   const app = $('#app');
   const scroll = window.scrollY;
-  app.innerHTML = { home: renderDashboard, myhome: renderMyHome, location: renderLocation, equipment: renderEquipment, maintenance: renderMaintenance, expenses: renderExpenses, contacts: renderContacts, contact: renderContact, task: renderTask, labels: renderLabels, docs: renderDocs, search: renderSearch, settings: renderSettings, info: renderInfo, projects: renderProjects, project: renderProject, report: renderReport, appliances: renderAppliances, warranties: renderWarranties, belongings: renderBelongings, season: renderSeason }[view.name]();
+  app.innerHTML = (typeof subNavHtml === 'function' ? subNavHtml() : '') + { home: renderDashboard, myhome: renderMyHome, location: renderLocation, equipment: renderEquipment, maintenance: renderMaintenance, expenses: renderExpenses, contacts: renderContacts, contact: renderContact, task: renderTask, labels: renderLabels, records: renderRecords, more: renderMore, docs: renderDocs, search: renderSearch, settings: renderSettings, info: renderInfo, projects: renderProjects, project: renderProject, report: renderReport, appliances: renderAppliances, warranties: renderWarranties, belongings: renderBelongings, season: renderSeason }[view.name]();
   if (view.name === 'search') { runSearch(view.q || ''); $('#q').oninput = e => { view.q = e.target.value; runSearch(view.q); }; $('#q').focus(); }
   if (view.name === 'settings') mountSettings();
+  if (view.name === 'more') mountMore();
+  if (typeof applyViewFocus === 'function') applyViewFocus();
   window.scrollTo(0, scroll);
   hydrate(app);
   syncUrl();
@@ -1051,7 +1060,7 @@ document.addEventListener('click', async e => {
     s => s.onclick = ev => { const x = ev.target.dataset.x; if (!x) return; s.close(); ({ rec: () => recordForm(view.id), task: () => taskForm(view.id), doc: () => docForm(view.id) })[x](); });
 });
 $('#back').onclick = () => { if (depth > 0) history.back(); else { view = { name: 'home' }; render(); } };
-$('#nav').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.v === 'more') return openMore(); navTo(b.dataset.v); };
+$('#nav').onclick = e => { const b = e.target.closest('button'); if (!b) return; navTo(b.dataset.v); };
 $('#side').onclick = e => { const b = e.target.closest('button'); if (b) navTo(b.dataset.v); };
 $('#crumbs').onclick = e => { const l = e.target.closest('a[data-crumb-loc]'); if (l) { e.preventDefault(); return go({ name: 'location', id: l.dataset.crumbLoc }); } const a = e.target.closest('a[data-crumb]'); if (!a) return; e.preventDefault(); navTo(a.dataset.crumb); };
 
@@ -1116,10 +1125,13 @@ function searchAll(q, limit) {
     else if (e.key === 'Enter') { if (items[sel]) items[sel].click(); else { const q = inp.value; close(); inp.blur(); view = { name: 'search', q }; render(); } }
     else if (e.key === 'Escape') { close(); inp.blur(); }
   };
-  box.addEventListener('click', () => { close(); inp.value = ''; });
+  box.addEventListener('click', () => { close(); inp.value = ''; document.querySelector('header').classList.remove('gs-open'); $('#hdrSearch').setAttribute('aria-expanded', 'false'); });
+  // Phone: the header search button opens the same search box full width.
+  $('#hdrSearch').onclick = () => { const h = document.querySelector('header'), open = h.classList.toggle('gs-open'); $('#hdrSearch').setAttribute('aria-expanded', String(open)); if (open) inp.focus(); else { close(); inp.value = ''; } };
+  inp.addEventListener('blur', () => setTimeout(() => { if (!inp.value && getComputedStyle($('#hdrSearch')).display !== 'none') { document.querySelector('header').classList.remove('gs-open'); $('#hdrSearch').setAttribute('aria-expanded', 'false'); } }, 200));
   document.addEventListener('click', e => { if (!e.target.closest('.gs')) close(); }, true);
   document.addEventListener('keydown', e => {
-    if (e.key === '/' && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName) && inp.offsetParent) { e.preventDefault(); inp.focus(); }
+    if (e.key === '/' && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName)) { if (getComputedStyle($('#hdrSearch')).display !== 'none') { e.preventDefault(); $('#hdrSearch').click(); } else if (inp.offsetParent) { e.preventDefault(); inp.focus(); } }
   });
 })();
 

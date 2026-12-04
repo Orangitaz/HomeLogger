@@ -61,7 +61,7 @@ describe('equipment page, universal Add and QR labels', () => {
     const t = await page.locator('#app').innerText();
     for (const w of [/Bosch/, /SHP65/, /FD123/, /Kitchen/, /Clean filter/, /Replaced pump/, /Purchased/, /Warranty ends/, /\$120\.00/]) assert.match(t, w);
     assert.match(page.url(), new RegExp('#/equipment/' + ids.ap));
-    assert.match((await page.locator('#crumbs').innerText()).replace(/\s+/g, ' '), /Dashboard › Appliances & Systems › Dishwasher/);
+    assert.match((await page.locator('#crumbs').innerText()).replace(/\s+/g, ' '), /Dashboard › My Home › Appliances & Systems › Dishwasher/);
     await page.reload(); await page.waitForSelector('.hero >> text=Dishwasher');
     assert.deepEqual(errors, []);
   });
@@ -95,7 +95,7 @@ describe('equipment page, universal Add and QR labels', () => {
     await fresh(s.base + '/#/equipment/' + ids.ap); await page.waitForSelector('#eqRetire');
     await page.click('#eqRetire'); await page.waitForSelector('.hero .pill >> text=Retired');
     assert.equal((await s.api('GET', '/api/all')).appliances.find(a => a.id === ids.ap).state, 'retired');
-    await page.click('#side button[data-v=appliances]'); await page.waitForSelector('[data-appl]');
+    await page.click('#side button[data-v=myhome]'); await page.click('.subnav [data-go=appliances]'); await page.waitForSelector('[data-appl]');
     assert.match(await page.locator('#app').innerText(), /Retired/);
     await page.click('#eqRetire').catch(() => {});
   });

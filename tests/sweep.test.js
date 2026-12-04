@@ -19,7 +19,7 @@ describe('every screen, three widths', () => {
     await s.api('POST', '/api/records', { title: 'Paint', cost: 300, date: today(), projectId: pr.id, type: 'upgrade' });
     const bel = await s.api('POST', '/api/belongings', { name: 'TV', value: 800, locationIds: [room.id] });
     await s.api('POST', '/api/facts', { title: 'Water shutoff', category: 'Shutoffs', value: 'Basement' });
-    routes = ['home', 'myhome', 'location/' + room.id, 'equipment/' + ap.id, 'appliances', 'maintenance', 'task/' + t.id, 'projects', 'project/' + pr.id, 'belongings', 'docs', 'expenses', 'contacts', 'contact/' + con.id, 'report', 'info', 'season', 'warranties', 'labels', 'settings', 'search'];
+    routes = ['home', 'myhome', 'records', 'more', 'location/' + room.id, 'equipment/' + ap.id, 'appliances', 'maintenance', 'task/' + t.id, 'projects', 'project/' + pr.id, 'belongings', 'docs', 'expenses', 'contacts', 'contact/' + con.id, 'report', 'info', 'season', 'warranties', 'labels', 'settings', 'search'];
     br = await chromium.launch(); page = await br.newPage();
     page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   });
@@ -71,7 +71,7 @@ describe('every screen in phone (local) mode', () => {
       await load();
       return { room: room.id, ap: ap.id, con: con.id, t: t.id, pr: pr.id };
     });
-    const routes = ['home', 'myhome', 'location/' + ids.room, 'equipment/' + ids.ap, 'appliances', 'maintenance', 'task/' + ids.t, 'projects', 'project/' + ids.pr, 'belongings', 'docs', 'expenses', 'contacts', 'contact/' + ids.con, 'report', 'info', 'season', 'warranties', 'labels', 'settings', 'search'];
+    const routes = ['home', 'myhome', 'records', 'more', 'location/' + ids.room, 'equipment/' + ids.ap, 'appliances', 'maintenance', 'task/' + ids.t, 'projects', 'project/' + ids.pr, 'belongings', 'docs', 'expenses', 'contacts', 'contact/' + ids.con, 'report', 'info', 'season', 'warranties', 'labels', 'settings', 'search'];
     for (const r of routes) {
       await page.goto('about:blank'); await page.goto(s.base + '/#/' + r);
       await page.waitForFunction(() => document.getElementById('app') && document.getElementById('app').innerText.trim().length > 0);

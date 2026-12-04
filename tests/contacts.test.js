@@ -63,8 +63,8 @@ describe('contacts screens', () => {
     const sheet = await page.evaluate(() => document.querySelector('.infoprint').textContent);
     assert.match(sheet, /Water main/); assert.match(sheet, /Gas company/); assert.doesNotMatch(sheet, /4821|Garage keypad/);
   });
-  test('Contacts is in the menu', async () => {
-    await fresh(s.base + '/'); await page.waitForSelector('#side button');
-    assert.match(await page.innerText('#side'), /Contacts/);
+  test('Contacts is reachable from the Records hub', async () => {
+    await fresh(s.base + '/#/records'); await page.waitForSelector('[data-go=contacts]');
+    await page.click('[data-go=contacts]'); await page.waitForSelector('#hdrAdd, #fabGlobal'); assert.match(page.url(), /#\/contacts$/);
   });
 });

@@ -12,12 +12,13 @@ One stylesheet in `public/index.html`, no build step. Everything is driven by CS
 ## Layout
 | Width | Navigation |
 |---|---|
-| < 760 px (phone) | bottom bar: Dashboard · Documents · Search · Menu (Menu lists every section) |
+| < 760 px (phone) | bottom bar with the five destinations (Dashboard · My Home · Maintenance · Records · More); a search button in the header opens the search box |
 | 760–1099 px (tablet) | slim icon sidebar, top search box, breadcrumbs |
 | ≥ 1100 px (desktop) | full sidebar with labels, top search box, breadcrumbs |
 
 ## Navigation model
-- `SECTIONS` (in `index.html`) is the single list that drives the sidebar, the Menu and the breadcrumbs. Sub-screens map to a section through `SECTION_OF`. New sections (Maintenance, Expenses, Contacts…) are added to the list only when they have real screens.
+- `SECTIONS` (in `index.html`) holds the **five destinations** and drives the sidebar, the bottom bar and the breadcrumbs. Every route maps to one destination through `SECTION_OF`; `PARENT_OF` adds a list screen as a middle breadcrumb (e.g. Appliances & Systems before an appliance). Screens that used to be top-level (Appliances & Systems, Projects, Inventory, Documents, Expenses, Contacts, Reports, Settings) keep their routes.
+- `public/records.js` holds the Records and More hubs and the sub-navigation strip (`SUBNAV`) shown inside My Home (Places · Appliances & Systems) and Records (Overview · Documents · Inventory · Projects · Expenses · Contacts · Home info · Reports). `public/icons.js` is the inline SVG icon set (`ico(name)`); other screens still use emoji until the visual-polish phase.
 - Every screen has an address: `#/<screen>` or `#/<screen>/<id>`. Back/Forward, reload, bookmarks and shared links work. Unknown or broken addresses fall back to the Dashboard.
 - Global search (`searchAll`) covers areas, equipment, tasks, history, projects, inventory, documents and home info. Press `/` to focus it on wide screens; ↑ ↓ Enter to open a result.
 
