@@ -939,16 +939,18 @@ const SECTIONS = [
 ];
 // Screens that used to be top-level sections are still valid routes; they now sit under one of the five destinations.
 const ROOTS = [...SECTIONS.map(x => x.v), 'search', 'appliances', 'projects', 'belongings', 'docs', 'expenses', 'contacts', 'report', 'settings'];
-const SECTION_OF = { contact: 'records', contacts: 'records', task: 'maintenance', equipment: 'myhome', appliances: 'myhome', labels: 'myhome', warranties: 'myhome', location: 'myhome', area: 'myhome', info: 'records', project: 'records', projects: 'records', belongings: 'records', docs: 'records', expenses: 'records', report: 'records', settings: 'more', season: 'home', search: 'home' };
+const SECTION_OF = { document: 'records', belonging: 'records', contact: 'records', contacts: 'records', task: 'maintenance', equipment: 'myhome', appliances: 'myhome', labels: 'myhome', warranties: 'myhome', location: 'myhome', area: 'myhome', info: 'records', project: 'records', projects: 'records', belongings: 'records', docs: 'records', expenses: 'records', report: 'records', settings: 'more', season: 'home', search: 'home' };
 // Detail and secondary screens show their list screen as the middle breadcrumb.
-const PARENT_OF = { equipment: 'appliances', labels: 'appliances', warranties: 'appliances', contact: 'contacts', project: 'projects' };
-const TITLES = { records: 'Records', more: 'More', contacts: 'Contacts', contact: 'Contact', expenses: 'Expenses', task: 'Task', maintenance: 'Maintenance', equipment: 'Appliance or system', labels: 'Labels', location: 'Place', home: 'Dashboard', myhome: 'My Home', docs: 'Documents', search: 'Search', settings: 'Settings', info: 'Home info', projects: 'Projects', report: 'Reports', appliances: 'Appliances & Systems', warranties: 'Warranties', belongings: 'Inventory', season: 'This season' };
+const PARENT_OF = { document: 'docs', belonging: 'belongings', equipment: 'appliances', labels: 'appliances', warranties: 'appliances', contact: 'contacts', project: 'projects' };
+const TITLES = { document: 'Document', belonging: 'Inventory item', records: 'Records', more: 'More', contacts: 'Contacts', contact: 'Contact', expenses: 'Expenses', task: 'Task', maintenance: 'Maintenance', equipment: 'Appliance or system', labels: 'Labels', location: 'Place', home: 'Dashboard', myhome: 'My Home', docs: 'Documents', search: 'Search', settings: 'Settings', info: 'Home info', projects: 'Projects', report: 'Reports', appliances: 'Appliances & Systems', warranties: 'Warranties', belongings: 'Inventory', season: 'This season' };
 const sectionOf = n => SECTION_OF[n] || n;
 function viewTitle(v) {
   if (v.name === 'area') return (areaOf(v.id) || {}).name || 'Area';
   if (v.name === 'location') return (locOf(v.id) || {}).name || 'Place';
   if (v.name === 'equipment') return (S.appliances.find(x => x.id === v.id) || {}).name || 'Equipment';
   if (v.name === 'contact') return (S.contacts.find(x => x.id === v.id) || {}).name || 'Contact';
+  if (v.name === 'document') return (S.documents.find(d => d.id === v.id) || {}).title || 'Document';
+  if (v.name === 'belonging') return (S.belongings.find(b => b.id === v.id) || {}).name || 'Inventory item';
   if (v.name === 'task') return (S.tasks.find(x => x.id === v.id) || {}).title || 'Task';
   if (v.name === 'project') return (S.projects.find(p => p.id === v.id) || {}).title || 'Project';
   return TITLES[v.name] || 'HomeLogger';
@@ -975,13 +977,15 @@ function renderShell() {
 function navTo(name) { stack.length = 0; view = { name }; window.scrollTo(0, 0); render(); }
 
 // ----- address bar: every screen has a link, and the browser/phone Back button works -----
-const hashOf = v => '#/' + v.name + (v.id ? '/' + v.id : '');
+const hashOf = v => '#/' + v.name + (v.id ? '/' + v.id : v.name === 'report' && v.rep && /^[a-z]+$/.test(v.rep.kind || '') ? '/' + v.rep.kind : '');
 function parseHash() {
+  const rp = /^#\/report\/([a-z]+)$/.exec(location.hash || '');   // report sub-routes: #/report/costs
+  if (rp && typeof REPORTS !== 'undefined' && REPORTS.some(r => r[0] === rp[1])) return { name: 'report', rep: rp[1] === 'binder' ? { kind: 'binder', area: '', photos: true, costs: true, inv: false } : { kind: rp[1] } };
   const m = /^#\/([a-z]+)(?:\/([a-f0-9]{6,32}))?$/.exec(location.hash || '');
   if (!m) return { name: 'home' };
   const name = m[1];
   if (!(name in TITLES) && name !== 'project') return { name: 'home' };
-  if ((name === 'project' || name === 'location' || name === 'equipment' || name === 'task' || name === 'contact') && !m[2]) return { name: 'home' };
+  if ((name === 'project' || name === 'location' || name === 'equipment' || name === 'task' || name === 'contact' || name === 'document' || name === 'belonging') && !m[2]) return { name: 'home' };
   return m[2] ? { name, id: m[2] } : { name };
 }
 let depth = 0, popping = false;
@@ -1004,13 +1008,14 @@ function render() {
   $('#title').textContent = viewTitle(view);
   const app = $('#app');
   const scroll = window.scrollY;
-  app.innerHTML = (typeof subNavHtml === 'function' ? subNavHtml() : '') + { home: renderDashboard, myhome: renderMyHome, location: renderLocation, equipment: renderEquipment, maintenance: renderMaintenance, expenses: renderExpenses, contacts: renderContacts, contact: renderContact, task: renderTask, labels: renderLabels, records: renderRecords, more: renderMore, docs: renderDocs, search: renderSearch, settings: renderSettings, info: renderInfo, projects: renderProjects, project: renderProject, report: renderReport, appliances: renderAppliances, warranties: renderWarranties, belongings: renderBelongings, season: renderSeason }[view.name]();
+  app.innerHTML = (typeof subNavHtml === 'function' ? subNavHtml() : '') + { home: renderDashboard, myhome: renderMyHome, location: renderLocation, equipment: renderEquipment, maintenance: renderMaintenance, expenses: renderExpenses, contacts: renderContacts, contact: renderContact, task: renderTask, labels: renderLabels, records: renderRecords, more: renderMore, docs: renderDocs, document: renderDocs, belonging: renderBelongings, search: renderSearch, settings: renderSettings, info: renderInfo, projects: renderProjects, project: renderProject, report: renderReport, appliances: renderAppliances, warranties: renderWarranties, belongings: renderBelongings, season: renderSeason }[view.name]();
   if (view.name === 'search') { runSearch(view.q || ''); $('#q').oninput = e => { view.q = e.target.value; runSearch(view.q); }; $('#q').focus(); }
   if (view.name === 'settings') mountSettings();
   if (view.name === 'more') mountMore();
   window.scrollTo(0, scroll);
   hydrate(app);
   syncUrl();
+  if (typeof openDeep === 'function') openDeep();
 }
 
 function mountSettings() {
@@ -1060,7 +1065,7 @@ document.addEventListener('click', async e => {
   if ((el = q('[data-done]'))) { e.stopPropagation(); return doneForm(S.tasks.find(x => x.id === el.dataset.done)); }
   if ((el = q('[data-task]'))) { if (!S.tasks.some(x => x.id === el.dataset.task)) return; return go({ name: 'task', id: el.dataset.task }); }
   if ((el = q('[data-rec]'))) { const r = S.records.find(x => x.id === el.dataset.rec); return recordView(r); }
-  if ((el = q('[data-doc]'))) return docView(S.documents.find(x => x.id === el.dataset.doc));
+  if ((el = q('[data-doc]'))) { const d = S.documents.find(x => x.id === el.dataset.doc); if (d && DEEP_FROM.includes(view.name)) return go({ name: 'document', id: d.id }); return docView(d); }
   if ((el = q('[data-area]'))) return go({ name: 'area', id: el.dataset.area, tab: 'dash' });
   if ((el = q('[data-tab]'))) { view.tab = el.dataset.tab; return render(); }
   if ((el = q('[data-filter]'))) { view.filter = el.dataset.filter; return render(); }
@@ -1098,10 +1103,11 @@ function docView(d) {
   sheet(`<h3>${esc(d.title)}</h3>
     ${img ? '<img src="' + fileUrl(d.fileId) + '" style="width:100%;border-radius:12px;margin-bottom:10px">' : ''}
     ${pdf && !LOCAL ? '<iframe src="' + fileUrl(d.fileId) + '" style="width:100%;height:50vh;border:0;border-radius:12px;background:#fff;margin-bottom:10px"></iframe>' : ''}
-    <dl class="kv"><dt>Category</dt><dd>${esc(d.category || '')}</dd>${a ? '<dt>Area</dt><dd>' + esc(a.name) + '</dd>' : ''}${r ? '<dt>Work entry</dt><dd>' + esc(r.title) + '</dd>' : ''}${(S.projects.find(x => x.id === d.projectId)) ? '<dt>Project</dt><dd>' + esc(S.projects.find(x => x.id === d.projectId).title) + '</dd>' : ''}${(S.facts.find(x => x.id === d.factId)) ? '<dt>Home info</dt><dd>' + esc(S.facts.find(x => x.id === d.factId).title) + '</dd>' : ''}${(S.appliances.find(x => x.id === d.applianceId)) ? '<dt>Appliance</dt><dd>' + esc(S.appliances.find(x => x.id === d.applianceId).name) + '</dd>' : ''}${(S.belongings.find(x => x.id === d.belongingId)) ? '<dt>Belonging</dt><dd>' + esc(S.belongings.find(x => x.id === d.belongingId).name) + '</dd>' : ''}${d.expires ? '<dt>Expires</dt><dd>' + fmt(d.expires) + '</dd>' : ''}<dt>File</dt><dd>${esc(d.fileName || '')}</dd>${d.notes ? '<dt>Notes</dt><dd>' + esc(d.notes) + '</dd>' : ''}</dl>
+    <dl class="kv"><dt>Category</dt><dd>${esc(d.category || '')}</dd>${r ? '<dt>Work entry</dt><dd>' + esc(r.title) + '</dd>' : ''}${(S.projects.find(x => x.id === d.projectId)) ? '<dt>Project</dt><dd>' + esc(S.projects.find(x => x.id === d.projectId).title) + '</dd>' : ''}${(S.facts.find(x => x.id === d.factId)) ? '<dt>Home info</dt><dd>' + esc(S.facts.find(x => x.id === d.factId).title) + '</dd>' : ''}${(S.appliances.find(x => x.id === d.applianceId)) ? '<dt>Appliance</dt><dd>' + esc(S.appliances.find(x => x.id === d.applianceId).name) + '</dd>' : ''}${(S.belongings.find(x => x.id === d.belongingId)) ? '<dt>Belonging</dt><dd>' + esc(S.belongings.find(x => x.id === d.belongingId).name) + '</dd>' : ''}${d.expires ? '<dt>Expires</dt><dd>' + fmt(d.expires) + '</dd>' : ''}<dt>File</dt><dd>${esc(d.fileName || '')}</dd>${d.notes ? '<dt>Notes</dt><dd>' + esc(d.notes) + '</dd>' : ''}</dl>
     ${locLine('documents', d)}
+    ${filedToHtml(d)}
     <div class="actions"><a class="btn sec" href="${fileUrl(d.fileId, true)}" download>Download</a><a class="btn sec" href="${fileUrl(d.fileId)}" target="_blank" rel="noopener">Open</a><button class="btn" id="edit">Edit</button></div>`,
-  el => { el.querySelector('#edit').onclick = () => { el.close(); docForm(d.areaId, d); }; });
+  el => { el.querySelector('#edit').onclick = () => { el.close(); docForm(d.areaId, d); }; el.querySelectorAll('[data-xl] [data-loc],[data-xl] [data-appl],[data-xl] [data-rec],[data-xl] [data-proj],[data-xl] [data-bel]').forEach(x => x.addEventListener('click', () => el.close())); });
 }
 
 

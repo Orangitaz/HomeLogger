@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.13.0
+**Phase 4 of the UX redesign: Records hub.** Screens only; no data, sync, server or Android native changes.
+- **Deep links:** a document or an inventory item now has its own address (`#/document/<id>`, `#/belonging/<id>`). Opening one from the Documents or Inventory list, search or the Dashboard uses it; Back or closing the sheet returns to the list; a link to something that no longer exists opens the list.
+- **Report sub-routes:** each report has an address (`#/report/costs`, `#/report/binder`, ...), so it can be bookmarked.
+- **Records hub:** a Needs attention block (expiring documents, documents not filed to anything, possible duplicates, projects over budget), each opening the list already filtered.
+- **Cross-links:** a document's sheet has "Go to" chips for its place, appliance, work entry, project and inventory item.
+- **Add photo or file** on a place page attaches it to that place.
+
 ## 2.12.0
 **Phase 3 of the UX redesign: Maintenance and activity.** Screens only; no data, sync, server or Android native changes.
 - **Maintenance filters** with counts: Needs attention, Overdue, Due soon (next 14 days), Upcoming (later), Completed, All and Snoozed. A task is in exactly one of Overdue / Due soon / Upcoming unless it is snoozed or has no date.

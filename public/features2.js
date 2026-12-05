@@ -424,7 +424,7 @@ document.addEventListener('click', e => {
   const q = s => e.target.closest(s); let el;
   if (q('[data-sk]') || q('label.pick')) return; // checkbox rows are handled by the change event
   if ((el = q('[data-appl]'))) return go({ name: 'equipment', id: el.dataset.appl });
-  if ((el = q('[data-bel]'))) return belongingView(S.belongings.find(x => x.id === el.dataset.bel));
+  if ((el = q('[data-bel]'))) { const b = S.belongings.find(x => x.id === el.dataset.bel); if (b && DEEP_FROM.includes(view.name)) return go({ name: 'belonging', id: b.id }); return belongingView(b); }
   if (q('#fabAppl') || q('#fabAppl2')) return applianceForm();
   if (q('#fabBel') || q('#fabBel2')) return belongingForm();
   if ((el = q('[data-season]'))) { view.season = el.dataset.season; return render(); }

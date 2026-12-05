@@ -37,3 +37,6 @@ One stylesheet in `public/index.html`, no build step. Everything is driven by CS
 
 ## Maintenance (2.12)
 Filters are Needs attention (overdue + next 14 days), Overdue, Due soon, Upcoming (later than 14 days), Completed, All, Snoozed; each shows a count. Completed is the history list (`S.records`) grouped by month, with "Recurring tasks only" as a narrower view. The task page's Reminder row is computed from the same lead-time settings the reminder engine uses. The Done form previews `HLSchedule.advance` and may attach a receipt (`uploadDoc` with the new record's id, the task's appliance and places).
+
+## Records hub and deep links (2.13)
+`document` and `belonging` are routes that render the list screen and open the detail sheet on top (`openDeep` in `records.js`). Lists in `DEEP_FROM` navigate to them; sheets opened from other screens (a photo on an appliance page, say) still open in place. Closing the sheet goes Back, or to the list when there is no history. `#/report/<kind>` selects a report (`REPORTS` keys). The hub's Needs attention rows use `data-gov` (a JSON view object) and the same filters as the lists.

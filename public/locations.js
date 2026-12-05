@@ -117,7 +117,7 @@ function renderLocation() {
   }
   if (!any) h += '<div class="empty small">Nothing is linked to this place yet.</div>';
   h += haCardHtml('locations', l);
-  h += `<div class="actions" style="margin-top:14px"><button class="btn" id="linkHere">🔗 Link existing items</button></div>`;
+  h += `<div class="actions" style="margin-top:14px"><button class="btn" id="locAttach">📎 Add photo or file</button><button class="btn sec" id="linkHere">🔗 Link existing items</button></div>`;
   return h;
 }
 function locItemRow(t, x) {
@@ -287,6 +287,7 @@ document.addEventListener('click', e => {
   }
   if (q('#fabLoc')) return newLocationMenu(view.name === 'location' ? view.id : '');
   if (q('#editLoc')) return locationForm(locOf(view.id));
+  if (q('#locAttach')) { const l = locOf(view.id); return attachFilesSheet({ title: 'Add to ' + l.name, meta: { locationIds: [l.id], areaId: '' }, cats: ['Photo', 'Receipt', 'Manual', 'Warranty', 'Other'] }); }
   if (q('#linkHere')) return linkHereSheet(locOf(view.id));
   if ((el = q('[data-x]')) && ['newloc', 'quickrooms', 'quickhouse'].includes(el.dataset.x) && !q('.sheet')) {
     const x = el.dataset.x, parent = el.dataset.parent || '';
