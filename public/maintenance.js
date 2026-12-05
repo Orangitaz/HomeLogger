@@ -161,5 +161,3 @@ function mountReminders() {
   if ($('#rnClearTok')) $('#rnClearTok').onclick = async () => { await api('PUT', '/api/settings', { reminders: { leadDays: $('#rnLead').value, hour: $('#rnHour').value, ntfy: { server: $('#rnServer').value.trim(), topic: $('#rnTopic').value.trim(), clearToken: true } } }); await load(); render(); };
 }
 
-// Filter chips are keyboard-operable.
-document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.chip[role=button]')) { e.preventDefault(); e.target.click(); } });

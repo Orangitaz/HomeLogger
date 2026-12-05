@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.14.0
+**Phase 5 of the UX redesign: visual polish and accessibility.** Screens only; no data, sync, server or Android native changes.
+- **Form labels** are now tied to their fields everywhere (tapping a label focuses the field; screen readers read it). Fields and icon-only buttons that had no name get one.
+- **Keyboard:** every clickable row and chip can be reached with Tab and used with Enter or Space. A "Skip to content" link appears when you Tab from the top.
+- **Sheets behave as dialogs:** announced as dialogs, focus moves in, Tab stays inside, Escape closes, and focus returns to where you were. Notices ("Saved", "Logged") are announced.
+- Larger touch targets for chips and small buttons on touch screens.
+- Emoji stay as the icons for your own content (places, appliances, documents); the five navigation destinations keep the line-icon set.
+
 ## 2.13.2
 - The More tab's update banner now appears **only when a newer version exists** (as before), with no "up to date" card. The app checks for updates automatically when it opens and again when you open More (at most once an hour).
 

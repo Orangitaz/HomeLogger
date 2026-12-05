@@ -47,7 +47,6 @@ function openDeep() {
   }).observe(document.body, { childList: true });
   const first = [...document.querySelectorAll('.sheet-bg')].pop(); if (first) watch(first);
 }
-document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.chip[data-loc],.chip[data-appl],.chip[data-rec],.chip[data-proj],.chip[data-bel]')) { e.preventDefault(); e.target.click(); } });
 
 function recordsHubItems() {
   const docsExp = S.documents.filter(d => d.expires && days(d.expires) <= 60).length;
@@ -103,8 +102,6 @@ function renderMore() {
     + '<div class="small" style="margin:14px 2px" id="moreVer">HomeLogger ' + (LOCAL ? esc(APP_VERSION) : '') + '</div>';
 }
 function mountMore() { if (LOCAL && typeof checkUpdate === 'function' && Date.now() - (window.__updChecked || 0) > 36e5) { window.__updChecked = Date.now(); checkUpdate(); } if (!LOCAL) fetch('/api/version').then(r => r.json()).then(v => { const e = document.getElementById('moreVer'); if (e) e.textContent = 'HomeLogger ' + v.version; }).catch(() => {}); }
-// Row-style links activate with the keyboard too.
-document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.row[role=link]')) { e.preventDefault(); e.target.click(); } });
 document.addEventListener('click', e => {
   const f = e.target.closest('[data-focus]'); if (f && f.dataset.go) { e.stopImmediatePropagation(); go({ name: f.dataset.go, only: f.dataset.focus }); }
 }, true);

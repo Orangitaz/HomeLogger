@@ -63,6 +63,10 @@ input,select,textarea{width:100%;background:var(--card2);border:1px solid var(--
 textarea{min-height:80px;resize:vertical}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
 .chip{background:var(--card2);border:1px solid var(--line);color:var(--tx);border-radius:99px;padding:5px 11px;font-size:13px;cursor:pointer}
+.skip{position:absolute;left:8px;top:-60px;z-index:100;background:var(--acc);color:var(--on-acc);padding:8px 14px;border-radius:8px;font-weight:650}
+.skip:focus{top:8px}
+#app:focus{outline:none}
+@media(pointer:coarse){.chip{min-height:36px;display:inline-flex;align-items:center}.btn.sm,.ib{min-height:40px;min-width:40px}}
 .chip.on{background:var(--acc);color:var(--on-acc);border-color:var(--acc)}
 .actions{display:flex;gap:8px;margin-top:16px}
 .actions .btn{flex:1}
@@ -169,6 +173,7 @@ main .fab{display:none!important}
 </style>
 </head>
 <body>
+<a class="skip" href="#app">Skip to content</a>
 <aside id="side" aria-label="Sections"></aside>
 <header>
   <button class="ib" id="back" style="display:none" aria-label="Back">‹</button>
@@ -177,7 +182,7 @@ main .fab{display:none!important}
   <button class="btn" id="hdrAdd" aria-label="Add something">＋ Add</button>
   <div class="gs"><input id="gs" type="search" placeholder="Search everything  ( / )" aria-label="Search everything" autocomplete="off"><div id="gsr" role="listbox"></div></div>
 </header>
-<main id="app"></main>
+<main id="app" tabindex="-1"></main>
 <nav class="bot" id="nav" aria-label="Main"></nav>
 <button class="fab" id="fabGlobal" aria-label="Add">+</button>
 
@@ -198,6 +203,7 @@ main .fab{display:none!important}
 <script src="ha.js"></script>
 <script src="reports.js"></script>
 <script src="records.js"></script>
+<script src="a11y.js"></script>
 <script src="add.js"></script>
 <script>
 'use strict';
@@ -923,7 +929,7 @@ function renderSettings() {
     <div class="actions"><button class="btn" id="syGo">${syncCfg() ? 'Save & sync now' : 'Connect & sync'}</button>${syncCfg() ? '<button class="btn sec" id="syOff">Turn off</button>' : ''}</div>
     <p class="small" id="syncStatus" style="margin-bottom:0">${esc(syncText())}</p></div>`;
   const alerts = remindersCard();
-  const appear = `<h2>Appearance</h2><div class="card"><select id="theme"><option value="dark">Dark</option><option value="light">Light</option><option value="system">Match my device</option></select></div>
+  const appear = `<h2>Appearance</h2><div class="card"><select id="theme" aria-label="Theme"><option value="dark">Dark</option><option value="light">Light</option><option value="system">Match my device</option></select></div>
     <h2>About</h2><div class="small" id="ver">HomeLogger ${LOCAL ? esc(APP_VERSION) : ''}</div>`;
   const P = { updates: upd, sync, reminders: (typeof notifyCardHtml === 'function' ? notifyCardHtml() : '') + alerts, backup, ha: typeof haSettingsCard === 'function' ? haSettingsCard() : '', security: typeof securityCardHtml === 'function' ? securityCardHtml() : '', appearance: appear };
   // From More, each shortcut shows just its own section; #/settings on its own still shows everything.

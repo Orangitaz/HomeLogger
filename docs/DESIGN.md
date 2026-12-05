@@ -40,3 +40,6 @@ Filters are Needs attention (overdue + next 14 days), Overdue, Due soon, Upcomin
 
 ## Records hub and deep links (2.13)
 `document` and `belonging` are routes that render the list screen and open the detail sheet on top (`openDeep` in `records.js`). Lists in `DEEP_FROM` navigate to them; sheets opened from other screens (a photo on an appliance page, say) still open in place. Closing the sheet goes Back, or to the list when there is no history. `#/report/<kind>` selects a report (`REPORTS` keys). The hub's Needs attention rows use `data-gov` (a JSON view object) and the same filters as the lists.
+
+## Accessibility layer (2.14)
+`public/a11y.js` runs a MutationObserver over the page, so every screen and sheet gets: label-to-field association (`label` followed by its field gets `for`/`id`; chip groups become labelled groups), names for unnamed fields and icon-only buttons, `role=button` and `tabindex=0` on rows and chips that carry a `data-*` hook, Enter/Space activation, and dialog semantics for `.sheet` (aria-modal, labelled by its heading, focus in, Tab trap, Escape, focus restored). New screens need no extra work, but a field with no label, placeholder or `aria-label` still needs one. `tests/a11y.test.js` checks every screen.
