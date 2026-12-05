@@ -95,11 +95,14 @@ const MORE_ITEMS = [
 ];
 function renderMore() {
   const items = MORE_ITEMS.filter(x => x[1] !== 'sync' || LOCAL).filter(x => !LOCAL || !['ha', 'security'].includes(x[1]));
-  return '<p class="small" style="margin:2px 2px 12px">Settings and administration. Everyday browsing lives in My Home, Maintenance and Records.</p>'
+  const upd = !LOCAL ? '' : UPDATE
+    ? `<div class="banner"><b>Version ${esc(UPDATE)} is available</b><p class="small" style="margin:6px 0 10px">Install it over the current app. Your data stays on the phone.</p><a class="btn" href="${esc(UPDATE_URL)}">Download update</a><div class="small" style="margin-top:6px">${esc(UPDATE_FILE)}</div></div>`
+    : `<div class="card"><div class="row" style="margin:0"><div class="thumb">⬆️</div><div class="grow"><div class="t">App updates</div><div class="s">Installed: ${esc(APP_VERSION)}${APP_VERSION === 'dev' ? '' : ' · no newer version found'}</div></div><button class="btn sec sm" id="updCheck">Check now</button></div></div>`;
+  return upd + '<p class="small" style="margin:2px 2px 12px">Settings and administration. Everyday browsing lives in My Home, Maintenance and Records.</p>'
     + items.map(([v, f, ic, t, s]) => `<div class="row" data-go="${v}" data-focus="${f}" role="link" tabindex="0"><div class="thumb">${ic}</div><div class="grow"><div class="t">${esc(t)}</div><div class="s">${esc(s)}</div></div><span class="small" aria-hidden="true">›</span></div>`).join('')
     + '<div class="small" style="margin:14px 2px" id="moreVer">HomeLogger ' + (LOCAL ? esc(APP_VERSION) : '') + '</div>';
 }
-function mountMore() { if (!LOCAL) fetch('/api/version').then(r => r.json()).then(v => { const e = document.getElementById('moreVer'); if (e) e.textContent = 'HomeLogger ' + v.version; }).catch(() => {}); }
+function mountMore() { const uc = document.getElementById('updCheck'); if (uc) uc.onclick = async () => { uc.disabled = true; uc.textContent = 'Checking…'; await checkUpdate(); if (!UPDATE) { uc.disabled = false; uc.textContent = 'Check now'; toast('You have the latest version'); } }; if (!LOCAL) fetch('/api/version').then(r => r.json()).then(v => { const e = document.getElementById('moreVer'); if (e) e.textContent = 'HomeLogger ' + v.version; }).catch(() => {}); }
 // Row-style links activate with the keyboard too.
 document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.row[role=link]')) { e.preventDefault(); e.target.click(); } });
 document.addEventListener('click', e => {

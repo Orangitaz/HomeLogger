@@ -605,7 +605,7 @@ async function checkUpdate() {
     const n = x => x.split('.').map(y => parseInt(y, 10) || 0), x = n(v), y = n(APP_VERSION);
     for (let i = 0; i < 3; i++) { if (x[i] > y[i]) { UPDATE = v; break; } if (x[i] < y[i]) break; }
     document.querySelector('#nav button[data-v=more]').classList.toggle('upd', !!UPDATE); renderShell();
-    if (view.name === 'settings') render();
+    if (view.name === 'settings' || view.name === 'more') render();
   } catch (e) {}
 }
 window.__back = () => {

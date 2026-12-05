@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.13.1
+- **App updates are now on the More tab itself** (Android app): a Download banner when a newer version exists, otherwise your installed version with a "Check now" button. The More tab's badge still shows when an update is waiting. The old spot under Backups and appearance still shows the banner too.
+
 ## 2.13.0
 **Phase 4 of the UX redesign: Records hub.** Screens only; no data, sync, server or Android native changes.
 - **Deep links:** a document or an inventory item now has its own address (`#/document/<id>`, `#/belonging/<id>`). Opening one from the Documents or Inventory list, search or the Dashboard uses it; Back or closing the sheet returns to the list; a link to something that no longer exists opens the list.

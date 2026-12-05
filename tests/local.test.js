@@ -25,6 +25,15 @@ describe('phone (local) mode', () => {
     assert.equal((await call('GET', '/api/all')).schemaVersion, 4);
   });
 
+  test('More tab shows app updates directly (status, and a download banner when a newer version exists)', async () => {
+    await page.evaluate(() => { UPDATE = null; go({ name: 'more' }); });
+    await page.waitForSelector('#updCheck'); assert.match(await page.innerText('#app'), /App updates/);
+    await page.evaluate(() => { UPDATE = '9.9.9'; UPDATE_URL = 'https://example.invalid/x.apk'; UPDATE_FILE = 'homelogger-9_9_9.apk'; render(); });
+    await page.waitForSelector('#app .banner'); assert.match(await page.innerText('#app'), /Version 9\.9\.9 is available/);
+    assert.equal(await page.getAttribute('#app .banner a.btn', 'href'), 'https://example.invalid/x.apk');
+    await page.evaluate(() => { UPDATE = null; });
+  });
+
   test('project budget lines and new expense types work on the phone', async () => {
     const p = await call('POST', '/api/projects', { title: 'Deck', budgetLines: [{ type: 'supplies', amount: '99.999' }, { type: 'BAD!', amount: 4 }] });
     assert.deepEqual(p.budgetLines, [{ type: 'supplies', amount: 100 }]);
