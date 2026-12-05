@@ -30,7 +30,7 @@ Environment: `PORT` (3000), `DATA_DIR` (/data), `HOMELOGGER_PASSWORD` (optional;
 - Orphaned files go to `/data/quarantine` first. `/data/audit.log` records deletions, restores and settings changes.
 - `GET /api/health` answers without a password (used by the Docker health check).
 - Before upgrading a big install: `node tools/migrate-check.js backup.tar.gz` dry-runs the data upgrade on a copy.
-- Tests: `cd tests && npm install && npx playwright install chromium && npm test`. API reference: `docs/API.md`.
+- Tests: `cd tests && npm install && npx playwright install chromium && npm test`. API reference: `docs/API.md`. Upgrade and rollback: `docs/UPGRADE.md`; release checklist: `docs/RELEASE_CANDIDATE.md`.
 
 ### Home Assistant / dashboards
 Optional Home Assistant integration (live sensors on places and appliances, reminders through HA): see [docs/HOME_ASSISTANT.md](docs/HOME_ASSISTANT.md).

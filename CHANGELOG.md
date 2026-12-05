@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.15.0
+**Phase 6 of the UX redesign: stabilization and release candidate.** No data, sync, server or Android native changes.
+- New end-to-end check: a realistic home is backed up, restored into a fresh server, and 27 screens (including both deep links) are opened on the copy at phone and desktop width, comparing every id, link, cost total and file byte.
+- `docs/UPGRADE.md`: upgrading, rolling back and the data check, for TrueNAS and Android.
+- `docs/RELEASE_CANDIDATE.md`: what shipped, the hard rules, the 33-row parity matrix with what is automatically verified and what needs your phone.
+
 ## 2.14.0
 **Phase 5 of the UX redesign: visual polish and accessibility.** Screens only; no data, sync, server or Android native changes.
 - **Form labels** are now tied to their fields everywhere (tapping a label focuses the field; screen readers read it). Fields and icon-only buttons that had no name get one.
