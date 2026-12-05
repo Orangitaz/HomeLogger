@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.13.2
+- The More tab's update banner now appears **only when a newer version exists** (as before), with no "up to date" card. The app checks for updates automatically when it opens and again when you open More (at most once an hour).
+
 ## 2.13.1
 - **App updates are now on the More tab itself** (Android app): a Download banner when a newer version exists, otherwise your installed version with a "Check now" button. The More tab's badge still shows when an update is waiting. The old spot under Backups and appearance still shows the banner too.
 
