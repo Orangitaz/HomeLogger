@@ -16,12 +16,38 @@ function maintStats() {
   return { overdue, soon, est, spent };
 }
 
+// Filters: each task falls in exactly one of Overdue / Due soon (next 14 days) / Upcoming (later) unless it is snoozed or has no date.
+const MFILTERS = [['attention', 'Needs attention'], ['overdue', 'Overdue'], ['soon', 'Due soon'], ['upcoming', 'Upcoming'], ['completed', 'Completed'], ['all', 'All'], ['snoozed', 'Snoozed']];
+const taskBucket = t => { if (!t.nextDue || isSnoozed(t)) return ''; const n = days(t.nextDue); return n < 0 ? 'overdue' : n <= 14 ? 'soon' : 'upcoming'; };
+const mfMatch = {
+  attention: t => ['overdue', 'soon'].includes(taskBucket(t)), overdue: t => taskBucket(t) === 'overdue', soon: t => taskBucket(t) === 'soon',
+  upcoming: t => taskBucket(t) === 'upcoming', all: () => true, snoozed: isSnoozed,
+};
+// Completed work: the history rows you already have (done tasks, repairs, upgrades...). Skipped occurrences are shown as skipped.
+function completedFeed() {
+  const kind = view.cdone === 'tasks' ? r => !!r.taskId : () => true;
+  return S.records.filter(kind).sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || '').localeCompare(a.createdAt || ''));
+}
+function feedRow(r) {
+  const t = r.taskId && S.tasks.find(x => x.id === r.taskId), ap = r.applianceId && S.appliances.find(x => x.id === r.applianceId), pl = (r.locationIds || []).map(locOf).filter(Boolean)[0];
+  const ty = (REC_TYPES[r.type] || '🔧').split(' ')[0];
+  const where = [ap && ap.name, pl && pl.name, r.vendor].filter(Boolean).join(' · ');
+  return `<div class="row" data-rec="${r.id}"><div class="thumb">${r.skipped ? '⏭️' : ty}</div><div class="grow"><div class="t">${esc(r.skipped ? 'Skipped: ' + (t ? t.title : r.title) : (r.title || (t && t.title) || 'Work'))}</div><div class="s">${esc(fmt(r.date))}${where ? ' · ' + esc(where) : ''}</div></div>${recCost(r) ? `<span class="pill">${money(recCost(r))}</span>` : ''}</div>`;
+}
 function renderMaintenance() {
-  const st = maintStats(), f = view.filter || 'attention', g = view.group || 'date', pf = view.pri || '';
-  let list = S.tasks.slice();
-  if (f === 'attention') list = list.filter(t => t.nextDue && days(t.nextDue) <= 14 && !isSnoozed(t));
-  else if (f === 'upcoming') list = list.filter(t => t.nextDue && days(t.nextDue) >= 0 && !isSnoozed(t));
-  else if (f === 'snoozed') list = list.filter(isSnoozed);
+  const st = maintStats(), f = MFILTERS.some(x => x[0] === view.filter) ? view.filter : 'attention', g = view.group || 'date', pf = view.pri || '';
+  const count = k => k === 'completed' ? S.records.length : S.tasks.filter(mfMatch[k]).length;
+  const chip = (attr, v, cur, label, n) => `<span class="chip ${cur === v ? 'on' : ''}" data-m${attr}="${v}" role="button" tabindex="0">${label}${n === undefined ? '' : ' · ' + n}</span>`;
+  const top = `<div class="two" id="mStats"><div><div class="small">Overdue</div><div class="big2">${st.overdue.length}</div></div><div><div class="small">Due in 14 days</div><div class="big2">${st.soon.length}</div></div>
+    <div><div class="small">Est. cost, next 90 days</div><div class="big2">${money(st.est)}</div></div><div><div class="small">Maintenance spend this year</div><div class="big2">${money(st.spent)}</div></div></div>
+    <div class="chips" id="mFilter">${MFILTERS.map(([k, l]) => chip('f', k, f, l, count(k))).join('')}</div>`;
+  if (f === 'completed') {
+    const feed = completedFeed(), months = [];
+    for (const r of feed) { const k = r.date ? new Date(r.date + 'T12:00:00').toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) : 'No date'; let o = months.find(x => x[0] === k); if (!o) months.push(o = [k, []]); o[1].push(r); }
+    return top + `<div class="chips"><span class="small">Show</span>${chip('c', 'all', view.cdone || 'all', 'All work')}${chip('c', 'tasks', view.cdone || 'all', 'Recurring tasks only')}</div>`
+      + (months.length ? months.map(([k, rs]) => `<h2>${esc(k)}</h2><div class="card">${rs.map(feedRow).join('')}</div>`).join('') : '<div class="empty">No completed work yet. When you mark a task done or log work, it appears here, newest first.</div>');
+  }
+  let list = S.tasks.filter(mfMatch[f]);
   if (pf) list = list.filter(t => (t.priority || 'normal') === pf);
   list.sort((a, b) => (a.nextDue || '9999').localeCompare(b.nextDue || '9999') || HLSchedule.PRIORITIES.indexOf(b.priority || 'normal') - HLSchedule.PRIORITIES.indexOf(a.priority || 'normal'));
   const groupKey = t => {
@@ -32,28 +58,40 @@ function renderMaintenance() {
   };
   const groups = []; for (const t of list) { const k = groupKey(t); let o = groups.find(x => x[0] === k); if (!o) groups.push(o = [k, []]); o[1].push(t); }
   if (g !== 'date') groups.sort((a, b) => a[0].localeCompare(b[0]));
-  const chip = (attr, v, cur, label) => `<span class="chip ${cur === v ? 'on' : ''}" data-m${attr}="${v}">${label}</span>`;
-  return `<div class="two" id="mStats"><div><div class="small">Overdue</div><div class="big2">${st.overdue.length}</div></div><div><div class="small">Due in 14 days</div><div class="big2">${st.soon.length}</div></div>
-    <div><div class="small">Est. cost, next 90 days</div><div class="big2">${money(st.est)}</div></div><div><div class="small">Maintenance spend this year</div><div class="big2">${money(st.spent)}</div></div></div>
-    <div class="chips" id="mFilter">${chip('f', 'attention', f, 'Needs attention')}${chip('f', 'upcoming', f, 'Upcoming')}${chip('f', 'all', f, 'All')}${chip('f', 'snoozed', f, 'Snoozed')}</div>
-    <div class="chips">${chip('p', '', pf, 'Any priority')}${HLSchedule.PRIORITIES.slice().reverse().map(p => chip('p', p, pf, p[0].toUpperCase() + p.slice(1))).join('')}</div>
+  const empty = { attention: 'Nothing needs attention right now.', overdue: 'Nothing is overdue.', soon: 'Nothing is due in the next 14 days.', upcoming: 'Nothing scheduled further out.', snoozed: 'No snoozed tasks.', all: 'No tasks yet. Add one with the + button.' }[f];
+  return top + `<div class="chips">${chip('p', '', pf, 'Any priority')}${HLSchedule.PRIORITIES.slice().reverse().map(p => chip('p', p, pf, p[0].toUpperCase() + p.slice(1))).join('')}</div>
     <div class="chips"><span class="small">Group by</span>${chip('g', 'date', g, 'Date')}${chip('g', 'place', g, 'Place')}${chip('g', 'appliance', g, 'Appliance or system')}</div>
-    ${groups.length ? groups.map(([k, ts]) => `<h2>${esc(k)}</h2><div class="card">${ts.map(t => taskRow(t, true)).join('')}</div>`).join('') : '<div class="empty">Nothing here. Add a task with the + button.</div>'}`;
+    ${groups.length ? groups.map(([k, ts]) => `<h2>${esc(k)}</h2><div class="card">${ts.map(t => taskRow(t, true)).join('')}</div>`).join('') : '<div class="empty">' + empty + '</div>'}`;
 }
 
+// Plain-language reminder status for one task. Uses the same lead-time rule as the reminder engine (core/schedule.js).
+function reminderStatus(t) {
+  if (!t.nextDue) return 'None (no due date)';
+  if (isSnoozed(t)) return 'Quiet until ' + fmt(t.snoozedUntil);
+  const own = t.remindDays !== undefined && t.remindDays !== '' && Number.isFinite(+t.remindDays) ? +t.remindDays : null;
+  let lead, channel;
+  if (LOCAL) { const c = notifyCfg(); lead = own === null ? +c.lead || 0 : own; channel = NOTIFY() ? (c.on ? 'phone notification' : '') : ''; }
+  else {
+    const s = S.settings || {}, r = s.reminders || {}, ha = s.ha || {};
+    lead = own === null ? (Number.isInteger(r.leadDays) ? r.leadDays : 7) : own;
+    channel = (r.ntfy && r.ntfy.topic) || s.webhookSet || (ha.configured && ha.notify) ? 'reminder message' : '';
+  }
+  if (!channel) return 'Not sent: reminders are off or not set up (More › Reminders)';
+  const when = HLSchedule.addDays(t.nextDue, -lead);
+  return days(when) <= 0 ? 'Active: ' + channel + ' ' + (lead ? lead + ' days ahead' : 'on the due date') : 'Starts ' + fmt(when) + (lead ? ' (' + lead + ' days ahead)' : ' (on the due date)');
+}
 function renderTask() {
   const t = S.tasks.find(x => x.id === view.id);
   if (!t) return '<div class="empty">This task no longer exists.</div>';
-  const di = dueInfo(t.nextDue), ap = S.appliances.find(x => x.id === t.applianceId), a = areaOf(t.areaId), h = taskHistory(t), done = h.filter(r => !r.skipped);
+  const di = dueInfo(t.nextDue), ap = S.appliances.find(x => x.id === t.applianceId), h = taskHistory(t), done = h.filter(r => !r.skipped);
   const total = done.reduce((s, r) => s + num(r.cost), 0), costed = done.filter(r => num(r.cost) > 0);
   const row = (k, v) => v ? `<div class="kv"><span>${k}</span><b>${v}</b></div>` : '';
   return `<div class="card"><div class="two"><div><span class="pill ${di.cls}">${esc(di.txt)}</span> ${isSnoozed(t) ? '<span class="pill">snoozed to ' + fmt(t.snoozedUntil) + '</span>' : ''}</div></div>
     ${row('Repeats', esc(HLSchedule.intervalLabel(t)))}${row('Next due', t.nextDue ? fmt(t.nextDue) : '')}${row('Last done', t.lastDone ? fmt(t.lastDone) : '')}
     ${row('Priority', `<span class="pill ${PRI_CLS[t.priority || 'normal']}">${esc(t.priority || 'normal')}</span>`)}
-    ${row('Estimated cost', num(t.estCost) ? money(t.estCost) : '')}${row('Reminder', t.remindDays !== undefined && t.remindDays !== '' ? t.remindDays + ' days ahead' : '')}${row('Vendor', esc(t.vendor || ''))}
+    ${row('Estimated cost', num(t.estCost) ? money(t.estCost) : '')}${row('Reminder', esc(reminderStatus(t)))}${row('Vendor', esc(t.vendor || ''))}
     ${ap ? row('Appliance or system', `<a href="${hashOf({ name: 'equipment', id: ap.id })}" data-eq-link="${ap.id}">${esc(ap.name)}</a>`) : ''}
     ${(t.locationIds || []).length ? row('Place', (t.locationIds || []).map(locOf).filter(Boolean).map(l => `<a href="${hashOf({ name: 'location', id: l.id })}">${esc(l.name)}</a>`).join(', ')) : ''}
-    ${a ? row('Area', esc(a.icon + ' ' + a.name)) : ''}
     ${t.notes ? `<p style="white-space:pre-wrap">${esc(t.notes)}</p>` : ''}
     <div class="actions"><button class="btn" id="tkDone">Done</button><button class="btn sec" id="tkSkip">Skip this time</button><button class="btn sec" id="tkSnooze">Snooze</button><button class="btn sec" id="tkEdit">Edit</button></div></div>
     <h2>History · ${done.length} done${total ? ' · ' + money(total) + ' total' + (costed.length ? ' · avg ' + money(total / costed.length) : '') : ''}</h2>
@@ -81,6 +119,7 @@ document.addEventListener('click', async e => {
     if ((el = q('[data-mf]'))) { view.filter = el.dataset.mf; return render(); }
     if ((el = q('[data-mp]'))) { view.pri = el.dataset.mp; return render(); }
     if ((el = q('[data-mg]'))) { view.group = el.dataset.mg; return render(); }
+    if ((el = q('[data-mc]'))) { view.cdone = el.dataset.mc; return render(); }
   }
   if (view.name === 'task') {
     const t = S.tasks.find(x => x.id === view.id); if (!t) return;
@@ -121,3 +160,6 @@ function mountReminders() {
   if ($('#rnClearHook')) $('#rnClearHook').onclick = async () => { await save({ clearWebhook: true }); render(); };
   if ($('#rnClearTok')) $('#rnClearTok').onclick = async () => { await api('PUT', '/api/settings', { reminders: { leadDays: $('#rnLead').value, hour: $('#rnHour').value, ntfy: { server: $('#rnServer').value.trim(), topic: $('#rnTopic').value.trim(), clearToken: true } } }); await load(); render(); };
 }
+
+// Filter chips are keyboard-operable.
+document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.chip[role=button]')) { e.preventDefault(); e.target.click(); } });

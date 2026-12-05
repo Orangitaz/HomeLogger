@@ -146,4 +146,35 @@ describe('maintenance screens', () => {
     assert.ok(!(await page.content()).includes('abc123'), 'token never shown again');
     assert.match(await page.innerText('#remCard'), /saved/);
   });
+
+  test('Phase 3: filters with counts, Completed feed, next-due preview and receipt upload', async () => {
+    const ov = await s.api('POST', '/api/tasks', { title: 'P3 overdue', intervalMonths: '6', nextDue: plus(-2) });
+    const sn = await s.api('POST', '/api/tasks', { title: 'P3 soon', intervalDays: '30', nextDue: plus(5) });
+    await s.api('POST', '/api/tasks', { title: 'P3 far', intervalDays: '30', nextDue: plus(90) });
+    await s.api('POST', '/api/records', { title: 'P3 repair', type: 'repair', date: plus(-1), cost: 50 });
+    const errs = []; page.on('pageerror', e => errs.push(e.message));
+    await fresh(s.base + '/#/maintenance');
+    await page.waitForSelector('#mFilter');
+    const chips = await page.$$eval('#mFilter .chip', e => e.map(x => x.textContent));
+    assert.deepEqual(chips.map(c => c.split(' · ')[0]), ['Needs attention', 'Overdue', 'Due soon', 'Upcoming', 'Completed', 'All', 'Snoozed']);
+    assert.ok(chips.every(c => / · \d+$/.test(c)), 'every filter shows a count');
+    await page.click('[data-mf=overdue]'); let t = await page.innerText('#app');
+    assert.match(t, /P3 overdue/); assert.doesNotMatch(t, /P3 soon|P3 far/);
+    await page.click('[data-mf=soon]'); t = await page.innerText('#app'); assert.match(t, /P3 soon/); assert.doesNotMatch(t, /P3 far/);
+    await page.click('[data-mf=upcoming]'); t = await page.innerText('#app'); assert.match(t, /P3 far/); assert.doesNotMatch(t, /P3 soon/);
+    await page.click('[data-mf=completed]'); t = await page.innerText('#app'); assert.match(t, /P3 repair/);
+    await page.click('[data-mc=tasks]'); assert.doesNotMatch(await page.innerText('#app'), /P3 repair/);
+    // Done form: preview + receipt
+    await fresh(s.base + '/#/task/' + ov.id); await page.waitForSelector('#tkDone');
+    assert.match(await page.innerText('#app'), /Reminder/);
+    await page.click('#tkDone'); await page.waitForSelector('#nextPrev');
+    await page.fill('[name=date]', '2026-01-31');
+    assert.match(await page.innerText('#nextPrev'), /Next due: .*Jul.*2026/);
+    await page.setInputFiles('[name=file]', { name: 'receipt.png', mimeType: 'image/png', buffer: Buffer.from('89504e470d0a1a0a', 'hex') });
+    await page.click('#ok'); await page.waitForFunction(() => /Logged/.test(document.body.innerText));
+    await new Promise(r => setTimeout(r, 500));
+    const all = await s.api('GET', '/api/all'), rec = all.records.find(r => r.taskId === ov.id);
+    assert.ok(all.documents.some(d => d.recordId === rec.id && d.category === 'Receipt'), 'receipt attached to the history entry');
+    assert.deepEqual(errs, []);
+  });
 });

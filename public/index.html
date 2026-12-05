@@ -684,15 +684,22 @@ function taskForm(areaId, t) {
 function doneForm(t) {
   sheet(`<h3>Mark done: ${esc(t.title)}</h3>
     <label>Date done</label><input type="date" name="date" value="${today()}">
-    <label>Who did it / vendor (optional)</label><input name="vendor">
+    <label>Who did it / vendor (optional)</label><input name="vendor" value="${esc(t.vendor || '')}">
     <label>Cost (optional)</label><input name="cost" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(t.estCost === undefined ? '' : t.estCost)}">
     <label>Notes (optional)</label><textarea name="notes"></textarea>
-    <p class="small">${t.intervalMonths || t.intervalDays ? 'The next reminder is set automatically.' : 'This is a one-time task, so it will have no further reminder.'} A history entry is added.</p>
+    <label>Attach receipt or photo (optional)</label><input type="file" name="file" multiple accept="image/*,application/pdf">
+    <p class="small" id="nextPrev"></p>
     <div class="actions"><button class="btn sec" id="cancel">Cancel</button><button class="btn" id="ok">Done</button></div>`,
   el => {
+    const prev = () => { const d = val(el, 'date') || today(), n = HLSchedule.advance(t, d);
+      el.querySelector('#nextPrev').textContent = (n ? 'Next due: ' + fmt(n) + ' (' + HLSchedule.intervalLabel(t) + ' from this date).' : 'This is a one-time task, so it will have no further reminder.') + ' A history entry is added.'; };
+    prev(); el.querySelector('[name=date]').addEventListener('input', prev); el.querySelector('[name=date]').addEventListener('change', prev);
     el.querySelector('#cancel').onclick = el.close;
     el.querySelector('#ok').onclick = async () => {
-      await api('POST', '/api/tasks/' + t.id + '/done', { date: val(el, 'date') || today(), vendor: val(el, 'vendor'), cost: val(el, 'cost'), notes: val(el, 'notes') });
+      el.querySelector('#ok').disabled = true;
+      const res = await api('POST', '/api/tasks/' + t.id + '/done', { date: val(el, 'date') || today(), vendor: val(el, 'vendor'), cost: val(el, 'cost'), notes: val(el, 'notes') });
+      const fi = el.querySelector('[name=file]'), rec = res && res.record;
+      if (fi && fi.files.length && rec) for (const f of fi.files) await uploadDoc(f, { areaId: '', recordId: rec.id, applianceId: t.applianceId || '', locationIds: t.locationIds || [], category: 'Receipt', title: f.name });
       el.close(); await load(); render(); toast('Logged');
     };
   });

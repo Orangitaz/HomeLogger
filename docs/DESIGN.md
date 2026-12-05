@@ -34,3 +34,6 @@ One stylesheet in `public/index.html`, no build step. Everything is driven by CS
 ## Universal Add and labels (2.1)
 - `addContext()` (public/add.js) reads the current screen; `ctxBody()` fills `locationIds`, `areaId`, `projectId`, `applianceId` on anything created (only when the form left them empty). Per-screen floating buttons are hidden; one global button/“＋ Add” opens the Add sheet.
 - Labels (`public/equipment.js`) encode `<server>/#/equipment/<id>` or `#/location/<id>`; in the phone app without a server address they encode `homelogger://…`, which the in-app scanner understands (`openFromCode`).
+
+## Maintenance (2.12)
+Filters are Needs attention (overdue + next 14 days), Overdue, Due soon, Upcoming (later than 14 days), Completed, All, Snoozed; each shows a count. Completed is the history list (`S.records`) grouped by month, with "Recurring tasks only" as a narrower view. The task page's Reminder row is computed from the same lead-time settings the reminder engine uses. The Done form previews `HLSchedule.advance` and may attach a receipt (`uploadDoc` with the new record's id, the task's appliance and places).

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.12.0
+**Phase 3 of the UX redesign: Maintenance and activity.** Screens only; no data, sync, server or Android native changes.
+- **Maintenance filters** with counts: Needs attention, Overdue, Due soon (next 14 days), Upcoming (later), Completed, All and Snoozed. A task is in exactly one of Overdue / Due soon / Upcoming unless it is snoozed or has no date.
+- **Completed** is a dated activity feed grouped by month, built from your existing history entries (tasks marked done, skipped occurrences, repairs, upgrades). Each row opens its entry and shows appliance, place and vendor. Nothing is invented.
+- **Task page** shows a plain-language Reminder status (when it starts, who it goes to, or why none will be sent); the old empty Area row is gone.
+- **Mark done** shows the next due date as you change the date, and can attach a receipt or photo to the history entry.
+
 ## 2.11.1
 - **More** shortcuts now each open only their own section (Backups and appearance, Sync, Reminders, Home Assistant, Security and activity); "Show all settings" still opens the full page. Before, they all opened the same long page.
 - Bottom bar labels stay on one line ("My Home" no longer wraps).
