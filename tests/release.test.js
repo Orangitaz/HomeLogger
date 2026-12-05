@@ -47,7 +47,7 @@ describe('release candidate: backup, restore, and every screen on the restored c
   });
 
   test('every screen and both deep links open on the restored copy, at phone and desktop width', async () => {
-    for (const w of [390, 1280]) {
+    for (const w of [320, 390, 1280]) {
       const page = await (await br.newContext({ viewport: { width: w, height: 800 } })).newPage();
       page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
       const routes = ['home', 'myhome', 'records', 'more', 'maintenance', 'docs', 'belongings', 'projects', 'appliances', 'warranties', 'labels', 'contacts', 'info', 'report', 'report/costs', 'report/binder', 'expenses', 'settings', 'search', 'season',

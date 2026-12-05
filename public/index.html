@@ -68,8 +68,8 @@ textarea{min-height:80px;resize:vertical}
 #app:focus{outline:none}
 @media(pointer:coarse){.chip{min-height:36px;display:inline-flex;align-items:center}.btn.sm,.ib{min-height:40px;min-width:40px}}
 .chip.on{background:var(--acc);color:var(--on-acc);border-color:var(--acc)}
-.actions{display:flex;gap:8px;margin-top:16px}
-.actions .btn{flex:1}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.actions .btn{flex:1 1 0;min-width:fit-content}
 .empty{text-align:center;color:var(--mut);padding:36px 12px}
 .empty .big{font-size:42px}
 .toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--card2);border:1px solid var(--line);padding:10px 16px;border-radius:12px;z-index:30;display:flex;gap:12px;align-items:center}
@@ -97,6 +97,7 @@ label.pick input{width:auto;padding:0;border:0;background:none;margin-top:3px;fl
 .rep h2{color:#111;text-transform:none;letter-spacing:0;font-size:18px;border-bottom:2px solid #222;padding-bottom:3px;margin:22px 0 8px}
 .rep h3{font-size:14px;margin:12px 0 4px}
 .rep table{width:100%;border-collapse:collapse;font-size:13px;margin-bottom:6px}
+@media screen{.rep table{display:block;max-width:100%;overflow-x:auto}}
 .rep td,.rep th{border-bottom:1px solid #ddd;padding:5px 6px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
 .rep td.nw{overflow-wrap:normal}
 .rep th{background:#f2f2f2;font-size:12px}

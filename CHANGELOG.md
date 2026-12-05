@@ -3,6 +3,7 @@
 ## 2.15.0
 **Phase 6 of the UX redesign: stabilization and release candidate.** No data, sync, server or Android native changes.
 - New end-to-end check: a realistic home is backed up, restored into a fresh server, and 27 screens (including both deep links) are opened on the copy at phone and desktop width, comparing every id, link, cost total and file byte.
+- Fixed two narrow-screen overflows found by the new check: the binder report tables (now scroll inside themselves) and a row of buttons on the task page (now wraps).
 - `docs/UPGRADE.md`: upgrading, rolling back and the data check, for TrueNAS and Android.
 - `docs/RELEASE_CANDIDATE.md`: what shipped, the hard rules, the 33-row parity matrix with what is automatically verified and what needs your phone.
 
