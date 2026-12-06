@@ -3,7 +3,7 @@
 The 2.10 – 2.15 releases changed only screens and navigation. The data format (schema version 4), the API, sync and backups are the same as 2.9.1, so upgrading needs no data migration and rolling back is safe.
 
 ## Before you upgrade (TrueNAS)
-1. **Settings → More → Backups and appearance → Download full backup.** Keep that file somewhere off the NAS. (The server also keeps weekly full backups in `/data/backups`, and writes one before any data upgrade.)
+1. **More → Backups and appearance → Download full backup.** Keep that file somewhere off the NAS. (The server also keeps weekly full backups in `/data/backups`, and writes one before any data upgrade.)
 2. Note the version you run now (More shows it at the bottom).
 
 ## Upgrade
@@ -20,5 +20,5 @@ The 2.10 – 2.15 releases changed only screens and navigation. The data format 
 Nothing the redesign added is saved in your data. Collapsed places, filters and the open tab are remembered only in the browser or app on that device.
 
 ## If something looks wrong
-- **More → Security and activity → Run data check** reads your data and reports problems without changing anything.
+- **More → Security and activity → Check my data** reads your data and reports problems without changing anything.
 - `node tools/migrate-check.js backup.tar.gz` dry-runs an upgrade on a copy of a backup.

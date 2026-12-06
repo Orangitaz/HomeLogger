@@ -217,9 +217,6 @@ let S = { locations: [], areas: [], tasks: [], records: [], documents: [], facts
 let view = { name: 'home' };
 const stack = [];
 
-const ICONS = ['🏠','❄️','🔥','🚿','💧','⚡','🧊','🍳','🧺','🪟','🚪','🌳','🏊','🔑','🛋️','🛏️','🚽','🏚️','🔌','🪜','🧯','🐜','🌡️','🚗'];
-const COLORS = ['#2ee6a6','#4aa8ff','#ffb84a','#ff5d6c','#b58cff','#ff8ad8','#5ee0ff','#a3e635'];
-const QUICK = {'HVAC':'❄️','Roof':'🏚️','Water heater':'🚿','Plumbing':'💧','Electrical':'⚡','Kitchen':'🍳','Laundry':'🧺','Garage':'🚗','Yard':'🌳','Windows & doors':'🪟','Appliances':'🔌','Pool':'🏊'};
 const DOC_CATS = ['Receipt','Warranty','Manual','Insurance','Deed / Title','Permit','Inspection','Tax','Contract','Photo','Before','Progress','After','Other'];
 const REC_TYPES = { maintenance: '🔧 Maintenance', repair: '🛠️ Repair', upgrade: '⬆️ Upgrade', supplies: '🧰 Supplies', service: '📋 Service / inspection', other: '🧾 Other' };
 const INTERVALS = [['', 'One-time'], ['1', 'Every month'], ['3', 'Every 3 months'], ['6', 'Every 6 months'], ['12', 'Every year'], ['24', 'Every 2 years'], ['36', 'Every 3 years'], ['60', 'Every 5 years'], ['120', 'Every 10 years']];
@@ -621,7 +618,8 @@ window.__back = () => {
   if (view.name !== 'home') { stack.length = 0; view = { name: 'home' }; render(); return true; }
   return false;
 };
-const today = () => new Date().toISOString().slice(0, 10);
+// Today in the device's own time zone. (toISOString would be UTC: in the US evening it is already tomorrow.)
+const today = () => { const d = new Date(), p = v => String(v).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); };
 const days = d => Math.round((new Date(d + 'T12:00:00') - new Date(today() + 'T12:00:00')) / 864e5);
 function fmt(d) { if (!d) return ''; return new Date(d + 'T12:00:00').toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }); }
 function dueInfo(d) {
@@ -824,21 +822,6 @@ function taskRow(t, showArea) {
   return `<div class="row" data-task="${t.id}"><div class="grow"><div class="t">${esc(t.title)}</div>
     <div class="s">${showArea && a ? esc(a.icon + ' ' + a.name) + ' · ' : ''}${HLSchedule.intervalLabel(t)}${t.lastDone ? ' · last ' + fmt(t.lastDone) : ''}${t.snoozedUntil && t.snoozedUntil > today() ? ' · snoozed to ' + fmt(t.snoozedUntil) : ''}</div></div>
     ${t.priority === 'high' || t.priority === 'critical' ? '<span class="pill ' + (t.priority === 'critical' ? 'bad' : 'warn') + '">' + t.priority + '</span>' : ''}<span class="pill ${di.cls}">${esc(di.txt)}</span><button class="btn sm" data-done="${t.id}">Done</button></div>`;
-}
-
-function renderHome() {
-  const att = attention();
-  let h = `<div class="quick"><button data-go="info"><span>🆘</span>Home info</button><button data-go="projects"><span>🏗️</span>Projects</button><button data-go="appliances"><span>🔌</span>Appliances</button><button data-go="belongings"><span>🛋️</span>Belongings</button><button data-go="report"><span>📄</span>Report</button></div>`;
-  h += seasonCard();
-  const hsp = spend(S.records); if (hsp.all) h += `<div class="small" style="margin:2px 2px 8px">Spent this year ${money(hsp.yr)} · all time ${money(hsp.all)}</div>`;
-  const overdue = att.filter(x => x.n < 0);
-  if (att.length) {
-    h += `<div class="banner ${overdue.length ? 'bad' : ''}"><b>${overdue.length ? overdue.length + ' overdue · ' : ''}${att.length} need attention</b></div>`;
-    h += att.slice(0, 8).map(x => x.kind === 'task' ? taskRow(x.t, true) : x.kind === 'warranty' ? `<div class="row" data-appl="${x.x.id}"><div class="thumb">🔌</div><div class="grow"><div class="t">${esc(x.x.name)}</div><div class="s">Warranty ends ${fmt(x.x.warrantyEnd)}</div></div><span class="pill warn">${x.n}d left</span></div>` :
-      `<div class="row" data-doc="${x.d.id}"><div class="thumb">📄</div><div class="grow"><div class="t">${esc(x.d.title)}</div><div class="s">${esc(x.d.category || '')} · expires ${fmt(x.d.expires)}</div></div><span class="pill ${x.n < 0 ? 'bad' : 'warn'}">${x.n < 0 ? 'Expired' : x.n + 'd left'}</span></div>`).join('');
-    if (att.length > 8) h += `<div class="small" style="margin:4px 0 12px">+ ${att.length - 8} more</div>`;
-  }
-  return h;
 }
 
 

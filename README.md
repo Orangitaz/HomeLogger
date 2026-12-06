@@ -25,7 +25,7 @@ docker run -d -p 3000:3000 -v /mnt/pool/homelogger:/data ghcr.io/orangitaz/homel
 Environment: `PORT` (3000), `DATA_DIR` (/data), `HOMELOGGER_PASSWORD` (optional; browser login with any username — set one if the port is reachable by anyone else), `HOMELOGGER_FULL_BACKUP_DAYS` (7; 0 = off).
 
 ### Backups and safety
-- **Settings → Download full backup** saves `homelogger-backup-DATE.tar.gz` (database + all files + manifest). Keep a copy off the NAS. **Restore…** accepts it, and also old `.json` backups.
+- **More → Backups and appearance → Download full backup** saves `homelogger-backup-DATE.tar.gz` (database + all files + manifest). Keep a copy off the NAS. **Restore…** accepts it, and also old `.json` backups.
 - The server also writes a verified full backup weekly to `/data/backups`, and a pre-restore / pre-upgrade backup before anything risky.
 - Orphaned files go to `/data/quarantine` first. `/data/audit.log` records deletions, restores and settings changes.
 - `GET /api/health` answers without a password (used by the Docker health check).
@@ -61,7 +61,7 @@ Each release on the Releases page has one APK with the version in its name, such
 The APK is built by `.github/workflows/android.yml` from `android/` plus the `public/` web app, using the fixed signing key in `android/homelogger.keystore` so updates install over earlier versions. Changes to `public/` ship in both the server image and the APK.
 
 ### Sync with TrueNAS (optional)
-In the app: Settings → Sync with TrueNAS. Enter the server address (for example `http://192.168.1.50:30101`, the host port you gave the app in TrueNAS) and the password if you set `HOMELOGGER_PASSWORD`. The phone then syncs when the app opens and a few seconds after each change, whenever the server is reachable (home Wi-Fi, or a VPN such as Tailscale/WireGuard when away).
+In the app: More → Sync with TrueNAS. Enter the server address (for example `http://192.168.1.50:30101`, the host port you gave the app in TrueNAS) and the password if you set `HOMELOGGER_PASSWORD`. The phone then syncs when the app opens and a few seconds after each change, whenever the server is reachable (home Wi-Fi, or a VPN such as Tailscale/WireGuard when away).
 
 - Both sides are merged: the newest edit to each item wins, and a delete wins over an older edit. Photos and documents sync in both directions.
 - Two devices that each created a place with the same name will end up with both; delete the extra one.

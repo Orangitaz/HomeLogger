@@ -809,7 +809,7 @@ const server = http.createServer(async (req, res) => {
       const t = db.tasks.find(x => x.id === b);
       if (!t) return send(res, 404, { error: 'not found' });
       const body = JSON.parse((await readBody(req, 1e6)).toString() || '{}');
-      const date = body.date || new Date().toISOString().slice(0, 10);
+      const date = body.date || todayStr();
       t.lastDone = date;
       t.nextDue = sched.advance(t, date);
       t.snoozedUntil = '';

@@ -43,7 +43,7 @@ describe('release candidate: backup, restore, and every screen on the restored c
     const sum = o => o.records.reduce((s, r) => s + (+r.cost || 0), 0);
     assert.equal(sum(after), sum(before)); assert.equal(sum(after), 325);
     const chk = await b.api('GET', '/api/check');
-    assert.ok(JSON.stringify(chk).length > 2); assert.doesNotMatch(JSON.stringify(chk), /"ok":false|missing file/i);
+    assert.equal(chk.ok, true, JSON.stringify(chk.issues));
   });
 
   test('every screen and both deep links open on the restored copy, at phone and desktop width', async () => {

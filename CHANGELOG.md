@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.15.1
+Review fixes after the redesign; no data, sync or Android native changes.
+- **Fixed: "today" used UTC.** In the US evening (after about 4 pm Pacific) the app thought it was already tomorrow: a task due tomorrow showed "Due today", and Mark done and new entries defaulted to tomorrow's date. It now uses the date on your device's clock. (The server's reminder digest already used its own local time; set the container's `TZ` so it matches yours.)
+- **Fixed: the "Skip to content" link** changed the address to `#app`, which the app treats as an unknown page. It now only moves focus.
+- Removed dead code (an old Home screen, an old appliance sheet and a few unused constants).
+- Docs: README and upgrade guide use the current menu names (More › Backups and appearance, More › Sync with TrueNAS, Check my data).
+- Tests: one for the time zone, a stricter data-check assertion in the release test, and the skip link.
+
 ## 2.15.0
 **Phase 6 of the UX redesign: stabilization and release candidate.** No data, sync, server or Android native changes.
 - New end-to-end check: a realistic home is backed up, restored into a fresh server, and 27 screens (including both deep links) are opened on the copy at phone and desktop width, comparing every id, link, cost total and file byte.

@@ -153,22 +153,6 @@ function applianceForm(x, preset) {
     };
   });
 }
-function applianceView(x) {
-  if (!x) return;
-  const ph = applPhotos(x), w = warrantyInfo(x), a = areaOf(x.areaId);
-  const img = d => (d.mime || '').startsWith('image/');
-  sheet(`<h3>🔌 ${esc(x.name)}</h3>
-    <dl class="kv">${x.brand ? '<dt>Brand</dt><dd>' + esc(x.brand) + '</dd>' : ''}${x.model ? '<dt>Model</dt><dd>' + esc(x.model) + '</dd>' : ''}${x.serial ? '<dt>Serial</dt><dd>' + esc(x.serial) + '</dd>' : ''}${x.purchaseDate ? '<dt>Purchased</dt><dd>' + fmt(x.purchaseDate) + '</dd>' : ''}${w ? '<dt>Warranty</dt><dd>' + (w.n < 0 ? 'Expired ' : 'Until ') + fmt(x.warrantyEnd) + '</dd>' : ''}${num(x.price) ? '<dt>Price</dt><dd>' + money(num(x.price)) + '</dd>' : ''}${x.store ? '<dt>Bought from</dt><dd>' + esc(x.store) + '</dd>' : ''}${a ? '<dt>Area</dt><dd>' + esc(a.name) + '</dd>' : ''}${x.notes ? '<dt>Notes</dt><dd>' + esc(x.notes) + '</dd>' : ''}</dl>
-    ${ph.length ? '<h2>Photos & files</h2><div class="phs">' + ph.map(d => img(d) ? `<img data-doc="${d.id}" src="${fileUrl(d.fileId)}">` : `<div class="thumb" data-doc="${d.id}">📄</div>`).join('') + '</div>' : ''}
-    ${locLine('appliances', x)}
-    <div class="actions">${applTaskList(x) ? '<button class="btn sec" id="appTasks">🛠️ Maintenance tasks</button>' : ''}<button class="btn sec" id="addPh">📎 Add photo / manual</button><button class="btn" id="edit">Edit</button></div>`,
-  el => {
-    const at = el.querySelector('#appTasks'); if (at) at.onclick = () => { el.close(); applianceTasksSheet(x); };
-    el.querySelector('#edit').onclick = () => { el.close(); applianceForm(x); };
-    el.querySelector('#addPh').onclick = () => { el.close(); attachFilesSheet({ title: 'Add to ' + x.name, meta: { applianceId: x.id, areaId: '' }, cats: ['Photo', 'Manual', 'Warranty', 'Receipt', 'Other'] }); };
-    el.querySelectorAll('[data-doc]').forEach(z => z.onclick = ev => { ev.stopPropagation(); el.close(); docView(S.documents.find(d => d.id === z.dataset.doc)); });
-  });
-}
 
 
 // ---------- Appliance -> suggested maintenance tasks ----------

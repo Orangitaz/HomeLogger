@@ -69,6 +69,8 @@ describe('accessibility', () => {
     await page.focus('[data-mf=all]'); await page.keyboard.press(' ');
     await page.waitForFunction(() => document.querySelector('[data-mf=all]').classList.contains('on'));
     assert.equal(await page.locator('a.skip[href="#app"]').count(), 1);
+    await page.focus('a.skip'); await page.keyboard.press('Enter');
+    assert.match(page.url(), /#\/maintenance$/, 'skip link leaves the address alone'); assert.equal(await page.evaluate(() => document.activeElement.id), 'app');
     for (const sel of ['main#app', 'nav#nav[aria-label]', 'header']) assert.equal(await page.locator(sel).count(), 1, sel);
     assert.deepEqual(errs, []);
   });

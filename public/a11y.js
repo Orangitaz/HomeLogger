@@ -51,6 +51,9 @@
   }
   function fix(root) { if (!root || root.nodeType !== 1) return; labels(root); buttons(root); clickables(root); }
 
+  // The skip link must not touch the address: the router owns the hash (#app would look like an unknown page).
+  document.addEventListener('click', e => { const k = e.target.closest && e.target.closest('a.skip'); if (k) { e.preventDefault(); const m = document.getElementById('app'); if (m) { m.focus(); m.scrollIntoView({ block: 'start' }); } } });
+
   document.addEventListener('keydown', e => {
     const t = e.target;
     if ((e.key === 'Enter' || e.key === ' ') && t && t.matches && t.matches('[role=button],[role=link]') && !NATIVE.test(t.tagName)) { e.preventDefault(); t.click(); }

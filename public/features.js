@@ -12,11 +12,6 @@ function spend(recs) {
   for (const r of recs) { const c = recCost(r); if (!c) continue; all += c; if ((r.date || '').startsWith(yr)) thisYr += c; by[r.type] = (by[r.type] || 0) + c; }
   return { all, yr: thisYr, by };
 }
-const spendCard = recs => {
-  const sp = spend(recs); if (!sp.all) return '';
-  return `<h2>Spending</h2><div class="card"><div class="two"><div><div class="small">This year</div><div class="big2">${money(sp.yr)}</div></div><div><div class="small">All time</div><div class="big2">${money(sp.all)}</div></div></div>
-    <div class="chips" style="margin-bottom:0">${Object.entries(sp.by).map(([k, v]) => `<span class="pill">${esc((REC_TYPES[k] || k))} ${money(v)}</span>`).join('')}</div></div>`;
-};
 
 // ---------- Starter (suggested) tasks ----------
 const SUGGEST = {
