@@ -85,7 +85,8 @@
     }
   }
   document.addEventListener('keydown', e => {
-    const top = sheets.length && sheets[sheets.length - 1]; if (!top || !document.body.contains(top.bg)) return;
+    const live = [...document.querySelectorAll('.sheet-bg')].pop(); if (!live) return;
+    const top = sheets.find(x => x.bg === live) || { bg: live };
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); window.hlCloseSheet(top.bg); return; }
     if (e.key === 'Tab') {
       const f = focusables(top.bg.querySelector('.sheet')); if (!f.length) return;
@@ -106,7 +107,7 @@
     pending.clear(); closeSheets();
   }
   new MutationObserver(ms => {
-    for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) pending.add(n);
+    for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) { pending.add(n); if (n.classList.contains('sheet-bg')) openSheet(n); }   // register at once so Escape works the moment a sheet appears
     if (!queued) { queued = true; requestAnimationFrame(flush); }
     if (ms.some(m => m.removedNodes.length)) closeSheets();
   }).observe(document.body, { childList: true, subtree: true });
