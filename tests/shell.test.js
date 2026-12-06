@@ -29,7 +29,7 @@ describe('app shell', () => {
 
   test('phone: bottom bar shows, sidebar and top search are hidden; Menu lists every section', async () => {
     assert.ok(await vis('#nav')); assert.equal(await vis('#side'), false); assert.equal(await vis('.gs'), false);
-    const labels = await page.locator('#nav button').allInnerTexts();
+    const labels = (await page.locator('#nav button').allInnerTexts()).map(t => t.split('\n').pop());
     assert.deepEqual(labels.map(l => l.trim()), ['Dashboard', 'My Home', 'Maintenance', 'Records', 'More']);
     // every former top-level screen is still reachable from the five destinations
     await page.click('#nav button[data-v=myhome]'); await page.click('.subnav [data-go=appliances]');

@@ -145,6 +145,8 @@ function locParentOptions(selected, excludeId) {
   const banned = excludeId ? locWithin(excludeId) : new Set();
   return '<option value="">— top level —</option>' + locFlat().filter(x => !banned.has(x.l.id)).map(x => `<option value="${x.l.id}" ${x.l.id === selected ? 'selected' : ''}>${'  '.repeat(x.depth)}${esc(x.l.name)}</option>`).join('');
 }
+// The icons offered in Edit place (any emoji can also be typed).
+const PLACE_EMOJI = ['🏠', '🚪', '🪜', '🪟', '🛏️', '🛁', '🚿', '🍳', '🛋️', '🧺', '🚗', '🌳', '🌱', '📦', '🔥', '❄️', '🌡️', '💧', '⚡', '🔌', '📶', '☀️', '🔧', '🔑', '🪴', '🏊', '🧊', '🎮', '🧸', '🛠️'];
 function locationForm(l, parentId, kind) {
   l = l || {}; const d = l.details || {};
   let k = l.kind || kind || 'room';
@@ -153,7 +155,7 @@ function locationForm(l, parentId, kind) {
     <label>Name</label><input name="name" value="${esc(l.name)}" placeholder="e.g. Kitchen, Upstairs, Back yard">
     <label>Inside</label><select name="parentId">${locParentOptions(l.parentId || parentId || '', l.id)}</select>
     <label id="icLbl">Icon (optional)</label><input type="hidden" name="icon" value="${esc(l.icon)}">
-    <div class="chips icpick" id="icpick" role="group" aria-labelledby="icLbl"><span class="chip ${l.icon ? '' : 'on'}" data-ic="" aria-label="Default icon for the type">Default</span>${LINE_ICONS.map(n => `<span class="chip ic1 ${l.icon === 'ic:' + n ? 'on' : ''}" data-ic="ic:${n}" aria-label="${n}">${ico(n)}</span>`).join('')}</div>
+    <div class="chips icpick" id="icpick" role="group" aria-labelledby="icLbl"><span class="chip ${l.icon ? '' : 'on'}" data-ic="" aria-label="Default icon for the type">Default</span>${PLACE_EMOJI.map(e => `<span class="chip ic1 ${l.icon === e ? 'on' : ''}" data-ic="${e}">${e}</span>`).join('')}</div>
     <input id="icEmoji" maxlength="4" aria-label="Or type an emoji" placeholder="or type an emoji" value="${l.icon && !/^ic:/.test(l.icon) ? esc(l.icon) : ''}">
     <h2>Profile</h2>${LOC_FIELDS.map(f => `<label>${f.label}</label><input name="d_${f.key}" value="${esc(d[f.key])}" placeholder="${esc(f.ph)}">`).join('')}
     <label>Notes</label><textarea name="notes">${esc(l.notes)}</textarea>

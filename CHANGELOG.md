@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.0.1
+- **Colorful emoji icons are back** in the bottom bar, the sidebar, the header search button and the place icon picker (30 emoji to choose from, or type any). The plain one-colour line icons from 2.10 are gone from the screens. A place that already uses a 3.0 line icon still draws it.
+- My Home: place rows no longer leave a blank gap on the left when none of them has places inside.
+
 ## 3.0.0
 **The redesign release.** HomeLogger 3.0 brings together the UX redesign shipped step by step as 2.10 – 2.15, plus the review fixes below. The data format (schema 4), the API, sync and backups are unchanged from 2.9.1, so upgrading needs no migration and rolling back is safe (see `docs/UPGRADE.md`).
 
