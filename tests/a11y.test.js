@@ -74,4 +74,24 @@ describe('accessibility', () => {
     for (const sel of ['main#app', 'nav#nav[aria-label]', 'header']) assert.equal(await page.locator(sel).count(), 1, sel);
     assert.deepEqual(errs, []);
   });
+
+  test('unsaved typing is not thrown away silently (Escape and tapping outside ask first; Cancel and untouched sheets do not)', async () => {
+    await page.goto('about:blank'); await page.goto(s.base + '/#/maintenance'); await page.waitForSelector('#mFilter');
+    let asked = 0, accept = false; page.on('dialog', d => { asked++; accept ? d.accept() : d.dismiss(); });
+    await page.evaluate(() => taskForm('', null)); await page.waitForSelector('.sheet [name=title]');
+    await page.keyboard.press('Escape'); await page.waitForTimeout(100);
+    assert.equal([asked, await page.locator('.sheet-bg').count()].join(), '0,0', 'untouched sheet closes without asking');
+    await page.evaluate(() => taskForm('', null)); await page.waitForSelector('.sheet [name=title]');
+    await page.fill('.sheet [name=title]', 'Half typed');
+    await page.keyboard.press('Escape'); await page.waitForTimeout(150);
+    assert.equal([asked, await page.locator('.sheet-bg').count()].join(), '1,1', 'asks, and stays open when you say no');
+    await page.mouse.click(5, 5); await page.waitForTimeout(150);
+    assert.equal([asked, await page.locator('.sheet-bg').count()].join(), '2,1', 'tapping outside asks too');
+    assert.equal(await page.inputValue('.sheet [name=title]'), 'Half typed');
+    accept = true; await page.keyboard.press('Escape'); await page.waitForFunction(() => !document.querySelector('.sheet-bg'));
+    await page.evaluate(() => taskForm('', null)); await page.waitForSelector('.sheet [name=title]');
+    await page.fill('.sheet [name=title]', 'x'); const before = asked; await page.click('.sheet #cancel');
+    await page.waitForFunction(() => !document.querySelector('.sheet-bg')); assert.equal(asked, before, 'Cancel never asks');
+    assert.deepEqual(errs, []);
+  });
 });

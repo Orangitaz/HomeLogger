@@ -1,12 +1,17 @@
 # Changelog
 
-## 2.15.1
-Review fixes after the redesign; no data, sync or Android native changes.
-- **Fixed: "today" used UTC.** In the US evening (after about 4 pm Pacific) the app thought it was already tomorrow: a task due tomorrow showed "Due today", and Mark done and new entries defaulted to tomorrow's date. It now uses the date on your device's clock. (The server's reminder digest already used its own local time; set the container's `TZ` so it matches yours.)
-- **Fixed: the "Skip to content" link** changed the address to `#app`, which the app treats as an unknown page. It now only moves focus.
-- Removed dead code (an old Home screen, an old appliance sheet and a few unused constants).
-- Docs: README and upgrade guide use the current menu names (More › Backups and appearance, More › Sync with TrueNAS, Check my data).
-- Tests: one for the time zone, a stricter data-check assertion in the release test, and the skip link.
+## 3.0.0
+**The redesign release.** HomeLogger 3.0 brings together the UX redesign shipped step by step as 2.10 – 2.15, plus the review fixes below. The data format (schema 4), the API, sync and backups are unchanged from 2.9.1, so upgrading needs no migration and rolling back is safe (see `docs/UPGRADE.md`).
+
+What 3.0 is: five destinations (Dashboard, My Home, Maintenance, Records, More) that are the same on phone and desktop; appliance profiles with tabs; Maintenance filters with counts and a Completed feed; deep links for documents and inventory; a Records hub with Needs attention; accessibility (labels, keyboard, dialogs); and an end-to-end backup/restore check.
+
+Added since 2.15.0:
+- **Place icon picker:** Edit place now offers 21 line icons (or any emoji you type, or the default for the type). A chosen line icon is saved on the place as `ic:<name>`. Existing emoji icons are untouched. Update the server and the phone together: an older phone app would show `ic:bed` as text until it is updated.
+- **Unsaved-form warning:** Escape, tapping outside a sheet, or the phone's Back button asks "Discard what you entered?" when you have typed something. Save and Cancel never ask.
+- **Fixed: "today" used UTC.** In the US evening (after about 4 pm Pacific) the app thought it was already tomorrow: a task due tomorrow showed "Due today", and Mark done and new entries defaulted to tomorrow's date. It now uses the date on your device's clock.
+- **Fixed:** the "Skip to content" link changed the address to `#app`, which the app treats as an unknown page. It now only moves focus.
+- Removed dead code (an old Home screen, an old appliance sheet, unused constants).
+- Docs use the current menu names. Tests: the Add-form tests now wait for the sheet to close instead of a fixed delay; new tests for the time zone, the icon picker, the unsaved-form warning and the skip link.
 
 ## 2.15.0
 **Phase 6 of the UX redesign: stabilization and release candidate.** No data, sync, server or Android native changes.

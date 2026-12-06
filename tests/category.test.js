@@ -1,7 +1,7 @@
 'use strict';
 const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startServer } = require('./helpers');
+const { startServer, until, dismissSheets } = require('./helpers');
 const { chromium } = require('playwright');
 
 // Always a full page load (goto to a different #hash alone does not reload the app).
@@ -32,11 +32,11 @@ describe('equipment types', () => {
     for (const t of ['Kitchen', 'Laundry', 'Heating & Cooling', 'Water & Plumbing', 'Electrical & Network', 'Structure & Exterior', 'Outdoor', 'Safety', 'Garage & Doors', 'Other']) assert.ok(opts.some(o => o.includes(t)), t);
     await page.selectOption('.sheet [name=category]', 'structure');
     const chips = await page.locator('.sheet #aq .chip').allInnerTexts(); assert.ok(['Roof', 'Siding', 'Windows', 'Gutters'].every(c => chips.includes(c)));
-    await page.click('.sheet #aq .chip >> text=Roof'); await page.click('.sheet #ok'); await page.waitForTimeout(500);
-    await page.keyboard.press('Escape'); await page.evaluate(() => document.querySelectorAll('.sheet-bg').forEach(e => e.remove()));
-    const roof = (await s.api('GET', '/api/all')).appliances.find(a => a.name === 'Roof'); assert.equal(roof.category, 'structure');
-    await page.click('#hdrAdd'); await page.click('.sheet [data-k=appl]'); await page.fill('.sheet [name=name]', 'Garage door opener'); await page.click('.sheet #ok'); await page.waitForTimeout(500);
-    assert.equal((await s.api('GET', '/api/all')).appliances.find(a => a.name === 'Garage door opener').category, 'garage');
+    await page.click('.sheet #aq .chip >> text=Roof'); await page.click('.sheet #ok');
+    const roof = await until(async () => (await s.api('GET', '/api/all')).appliances.find(a => a.name === 'Roof')); assert.equal(roof.category, 'structure');
+    await dismissSheets(page);
+    await page.click('#hdrAdd'); await page.click('.sheet [data-k=appl]'); await page.fill('.sheet [name=name]', 'Garage door opener'); await page.click('.sheet #ok');
+    assert.equal((await until(async () => (await s.api('GET', '/api/all')).appliances.find(a => a.name === 'Garage door opener'))).category, 'garage');
   });
 
   test('the list is grouped by type, can be filtered, and old items without a type are placed by name', async () => {

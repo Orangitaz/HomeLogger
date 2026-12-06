@@ -66,4 +66,16 @@ const png = (n = 1) => Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d,
 const rm = d => fs.rmSync(d, { recursive: true, force: true });
 const today = (offset = 0) => { const d = new Date(Date.now() + offset * 864e5), p = v => String(v).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); };
 
-module.exports = { ROOT, startServer, runServerOnce, freePort, tmpDir, sha, sleep, png, rm, today };
+// Wait until fn() returns something truthy (polling), instead of sleeping a fixed time. Throws the last error on timeout.
+async function until(fn, ms = 10000) {
+  const end = Date.now() + ms; let last;
+  for (;;) { try { last = await fn(); if (last) return last; } catch (e) { last = e; } if (Date.now() > end) throw new Error('until() timed out' + (last instanceof Error ? ': ' + last.message : '')); await sleep(50); }
+}
+// After saving a new appliance the app opens its profile and may then open a follow-up sheet (suggested tasks).
+// Wait for the profile, let that sheet appear if it is going to, then dismiss every sheet.
+async function dismissSheets(page) {
+  await page.waitForURL(/#\/equipment\//, { timeout: 10000 }).catch(() => {});
+  await page.waitForSelector('.sheet-bg', { timeout: 1500 }).catch(() => {});
+  await page.evaluate(() => document.querySelectorAll('.sheet-bg').forEach(e => e.remove()));
+}
+module.exports = { until, dismissSheets, ROOT, startServer, runServerOnce, freePort, tmpDir, sha, sleep, png, rm, today };

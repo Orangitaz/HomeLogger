@@ -1,6 +1,6 @@
-# Release candidate: HomeLogger 2.15.0 (the UX redesign, ahead of 3.0)
+# HomeLogger 3.0.0: release checklist (the UX redesign)
 
-This is the state of the redesign after Phase 6. **3.0 has not been cut**; it waits for your word after you have tested.
+This is the state of the redesign at 3.0.0, which was cut at the owner's request after Phase 6 and a review pass (2.15.1 changes are folded into 3.0.0).
 
 ## Shipped in the redesign
 | Release | Phase | Summary |
@@ -12,6 +12,7 @@ This is the state of the redesign after Phase 6. **3.0 has not been cut**; it wa
 | 2.13.1 / 2.13.2 | – | App update banner on More, only when an update exists |
 | 2.14.0 | 5 | Accessibility layer: labels, keyboard use, dialogs, skip link, touch targets |
 | 2.15.0 | 6 | Stabilization: end-to-end backup/restore check, upgrade and rollback guide, this checklist |
+| 3.0.0 | – | Review fixes (local-date "today"), place icon picker, unsaved-form warning, steadier tests |
 
 ## Hard rules, checked
 | Rule | Result |

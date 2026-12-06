@@ -43,7 +43,11 @@ function locWithin(id) { // the place and everything inside it
   while (stack.length) for (const k of locKids(stack.pop())) if (!out.has(k.id)) { out.add(k.id); stack.push(k.id); }
   return out;
 }
-const locIcon = l => l.icon || (LOC_KINDS[l.kind] || LOC_KINDS.room).icon;
+const locKindIcon = l => (LOC_KINDS[l.kind] || LOC_KINDS.room).icon;
+// Text form (search results, labels): a line icon has no text, so the type's emoji stands in.
+const locIcon = l => l.icon && !/^ic:/.test(l.icon) ? l.icon : locKindIcon(l);
+// HTML form (rows, headers, pickers): draws the line icon when one was chosen.
+const locIconHtml = l => iconHtml(l.icon, locKindIcon(l));
 function locFlat(parentId, depth, out, seen) { // indented list for pickers
   out = out || []; seen = seen || new Set();
   for (const l of parentId ? locKids(parentId) : locRoots()) { if (seen.has(l.id)) continue; seen.add(l.id); out.push({ l, depth: depth || 0 }); locFlat(l.id, (depth || 0) + 1, out, seen); }
@@ -66,7 +70,7 @@ function locToggle(id) { const c = locCollapsed(); c.has(id) ? c.delete(id) : c.
 function locRow(l, depth, nav) {
   const st = locStats(l.id), k = LOC_KINDS[l.kind] || LOC_KINDS.room, hasKids = !!nav && locKids(l.id).length, shut = hasKids && locCollapsed().has(l.id);
   const bits = [st.rooms ? st.rooms + (st.rooms === 1 ? ' place' : ' places') : '', st.equip ? st.equip + (st.equip === 1 ? ' appliance' : ' appliances') : '', st.inv ? st.inv + ' items' : ''].filter(Boolean).join(' · ');
-  return `<div class="row" data-loc="${l.id}" style="margin-left:${Math.min(depth, 4) * 18}px">${hasKids ? `<button class="ltog" data-ltog="${l.id}" aria-expanded="${!shut}" aria-label="${shut ? 'Expand' : 'Collapse'} ${esc(l.name)}">${shut ? '▸' : '▾'}</button>` : nav ? '<span class="ltog"></span>' : ''}<div class="thumb">${esc(locIcon(l))}</div><div class="grow"><div class="t">${esc(l.name)}</div><div class="s">${esc(k.label)}${bits ? ' · ' + esc(bits) : ''}</div></div>
+  return `<div class="row" data-loc="${l.id}" style="margin-left:${Math.min(depth, 4) * 18}px">${hasKids ? `<button class="ltog" data-ltog="${l.id}" aria-expanded="${!shut}" aria-label="${shut ? 'Expand' : 'Collapse'} ${esc(l.name)}">${shut ? '▸' : '▾'}</button>` : nav ? '<span class="ltog"></span>' : ''}<div class="thumb">${locIconHtml(l)}</div><div class="grow"><div class="t">${esc(l.name)}</div><div class="s">${esc(k.label)}${bits ? ' · ' + esc(bits) : ''}</div></div>
     ${st.over ? '<span class="pill bad">' + st.over + ' overdue</span>' : st.soon ? '<span class="pill warn">' + st.soon + ' due soon</span>' : ''}</div>`;
 }
 function renderMyHome() {
@@ -98,7 +102,7 @@ function renderLocation() {
   const l = locOf(view.id); if (!l) { view = { name: 'myhome' }; return renderMyHome(); }
   const k = LOC_KINDS[l.kind] || LOC_KINDS.room, d = l.details || {};
   const FIELDS = LOC_FIELDS.filter(f => d[f.key]);
-  let h = `<div class="hero"><div class="bigic">${esc(locIcon(l))}</div><div class="grow"><div class="big2" style="overflow-wrap:anywhere">${esc(l.name)}</div><div class="small">${esc(k.label)}${locPath(l.id).length > 1 ? ' · ' + esc(locPath(l.id).slice(0, -1).map(x => x.name).join(' › ')) : ''}</div></div>
+  let h = `<div class="hero"><div class="bigic">${locIconHtml(l)}</div><div class="grow"><div class="big2" style="overflow-wrap:anywhere">${esc(l.name)}</div><div class="small">${esc(k.label)}${locPath(l.id).length > 1 ? ' · ' + esc(locPath(l.id).slice(0, -1).map(x => x.name).join(' › ')) : ''}</div></div>
     <button class="btn sec sm" id="editLoc">Edit</button></div>`;
   { const st = locStats(l.id), spent = itemsAt('records', l.id).reduce((a, r) => a + recCost(r), 0), photo = itemsAt('documents', l.id, false).find(d => (d.mime || '').startsWith('image/'));
     const bits = [st.over ? `<span class="pill bad">${st.over} overdue</span>` : '', st.soon ? `<span class="pill warn">${st.soon} due soon</span>` : '', st.equip ? `<span class="pill">${st.equip === 1 ? '1 appliance or system' : st.equip + ' appliances &amp; systems'}</span>` : '', st.inv ? `<span class="pill">${st.inv} item${st.inv === 1 ? '' : 's'}</span>` : '', spent ? `<span class="pill">${money(spent)} spent</span>` : ''].filter(Boolean);
@@ -148,13 +152,18 @@ function locationForm(l, parentId, kind) {
     <label>Type</label><div class="chips" id="lkinds">${Object.entries(LOC_KINDS).map(([key, v]) => `<span class="chip ${k === key ? 'on' : ''}" data-k="${key}">${v.icon} ${v.label}</span>`).join('')}</div>
     <label>Name</label><input name="name" value="${esc(l.name)}" placeholder="e.g. Kitchen, Upstairs, Back yard">
     <label>Inside</label><select name="parentId">${locParentOptions(l.parentId || parentId || '', l.id)}</select>
-    <label>Icon (optional)</label><input name="icon" maxlength="4" value="${esc(l.icon)}" placeholder="${(LOC_KINDS[k] || LOC_KINDS.room).icon}">
+    <label id="icLbl">Icon (optional)</label><input type="hidden" name="icon" value="${esc(l.icon)}">
+    <div class="chips icpick" id="icpick" role="group" aria-labelledby="icLbl"><span class="chip ${l.icon ? '' : 'on'}" data-ic="" aria-label="Default icon for the type">Default</span>${LINE_ICONS.map(n => `<span class="chip ic1 ${l.icon === 'ic:' + n ? 'on' : ''}" data-ic="ic:${n}" aria-label="${n}">${ico(n)}</span>`).join('')}</div>
+    <input id="icEmoji" maxlength="4" aria-label="Or type an emoji" placeholder="or type an emoji" value="${l.icon && !/^ic:/.test(l.icon) ? esc(l.icon) : ''}">
     <h2>Profile</h2>${LOC_FIELDS.map(f => `<label>${f.label}</label><input name="d_${f.key}" value="${esc(d[f.key])}" placeholder="${esc(f.ph)}">`).join('')}
     <label>Notes</label><textarea name="notes">${esc(l.notes)}</textarea>
     <div class="actions">${l.id ? '<button class="btn bad" id="delLoc" style="flex:0 0 auto">Delete</button>' : ''}<button class="btn sec" id="cancel">Cancel</button><button class="btn" id="ok">Save</button></div>
     ${l.id ? '<div class="actions" style="margin-top:8px"><button class="btn sec" id="moveAll">Move everything here to another place…</button></div>' : ''}`,
   el => {
     el.querySelector('#cancel').onclick = el.close;
+    const icHidden = el.querySelector('[name=icon]'), icBox = el.querySelector('#icEmoji');
+    el.querySelector('#icpick').addEventListener('click', e => { const c = e.target.closest('[data-ic]'); if (!c) return; icHidden.value = c.dataset.ic; icBox.value = ''; el.querySelectorAll('#icpick .chip').forEach(x => x.classList.toggle('on', x === c)); });
+    icBox.addEventListener('input', () => { icHidden.value = icBox.value.trim(); el.querySelectorAll('#icpick .chip').forEach(x => x.classList.toggle('on', !icHidden.value && x.dataset.ic === '')); });
     el.querySelector('#lkinds').onclick = e => { const x = e.target.dataset.k; if (!x) return; k = x; el.querySelectorAll('#lkinds .chip').forEach(c => c.classList.toggle('on', c.dataset.k === x)); };
     el.querySelector('#ok').onclick = async () => {
       const name = val(el, 'name'); if (!name) return toast('Give it a name');
@@ -227,7 +236,7 @@ function locPickerSheet(col, item) {
   const flat = locFlat(), cur = new Set(item.locationIds || []), t = locTypeOf(col);
   if (!flat.length) return sheet('<h3>📍 Places</h3><p class="small">Add your rooms first in My Home, then link things to them.</p><div class="actions"><button class="btn" id="go">Open My Home</button></div>', el => { el.querySelector('#go').onclick = () => { el.close(); navTo('myhome'); }; });
   sheet(`<h3>📍 Where is “${esc(t ? t.name(item) : item.title || item.name)}”?</h3><p class="small" style="margin-top:0">Pick every place it belongs to. Its history stays with it wherever you move it.</p>
-    ${flat.map(x => `<label class="pick" style="padding-left:${4 + x.depth * 18}px"><input type="checkbox" value="${x.l.id}" ${cur.has(x.l.id) ? 'checked' : ''}> ${esc(locIcon(x.l))} ${esc(x.l.name)}</label>`).join('')}
+    ${flat.map(x => `<label class="pick" style="padding-left:${4 + x.depth * 18}px"><input type="checkbox" value="${x.l.id}" ${cur.has(x.l.id) ? 'checked' : ''}> ${locIconHtml(x.l)} ${esc(x.l.name)}</label>`).join('')}
     <div class="actions"><button class="btn sec" id="cancel">Cancel</button><button class="btn" id="ok">Save</button></div>`,
   el => {
     el.querySelector('#cancel').onclick = el.close;

@@ -2,7 +2,7 @@
 const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs'), path = require('path'), cp = require('child_process');
-const { startServer, today, tmpDir, rm } = require('./helpers');
+const { startServer, today, tmpDir, rm, until, dismissSheets } = require('./helpers');
 const { chromium } = require('playwright');
 
 // Always a full page load (goto to a different #hash alone does not reload the app).
@@ -86,13 +86,12 @@ describe('equipment page, universal Add and QR labels', () => {
     await fresh(s.base + '/#/location/' + ids.kit); await page.waitForSelector('#editLoc');
     await page.click('#hdrAdd'); assert.match(await page.locator('.sheet').innerText(), /Adding to\s+📍 Kitchen/);
     await page.click('.sheet [data-k=appl]'); await page.fill('.sheet [name=name]', 'Microwave'); await page.click('.sheet #ok');
-    await page.waitForTimeout(600);
-    assert.deepEqual((await s.api('GET', '/api/all')).appliances.find(a => a.name === 'Microwave').locationIds, [ids.kit]);
-    await page.keyboard.press('Escape'); await page.evaluate(() => document.querySelectorAll('.sheet-bg').forEach(e => e.remove()));
+    assert.deepEqual((await until(async () => (await s.api('GET', '/api/all')).appliances.find(a => a.name === 'Microwave'))).locationIds, [ids.kit]);
+    await dismissSheets(page);
     await fresh(s.base + '/#/home'); await page.waitForSelector('.dash');
     await page.click('#hdrAdd'); assert.doesNotMatch(await page.locator('.sheet').innerText(), /Adding to/);
-    await page.click('.sheet [data-k=bel]'); await page.fill('.sheet [name=name]', 'Spare lamp'); await page.click('.sheet #ok'); await page.waitForTimeout(500);
-    assert.deepEqual((await s.api('GET', '/api/all')).belongings.find(b => b.name === 'Spare lamp').locationIds, []);
+    await page.click('.sheet [data-k=bel]'); await page.fill('.sheet [name=name]', 'Spare lamp'); await page.click('.sheet #ok');
+    assert.deepEqual((await until(async () => (await s.api('GET', '/api/all')).belongings.find(b => b.name === 'Spare lamp'))).locationIds, []);
   });
 
   test('retire keeps history and shows in the list; delete keeps tasks and history unlinked', async () => {

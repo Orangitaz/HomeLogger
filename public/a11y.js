@@ -60,6 +60,11 @@
   });
 
   // ---- sheets as dialogs ----
+  // Unsaved typing: closing a sheet by Escape, tapping outside it, or the phone's Back button asks first.
+  // Save and Cancel buttons close it directly. Only fields with a name count (search boxes and tick-lists do not).
+  const markDirty = e => { const t = e.target, bg = t.closest && t.closest('.sheet-bg'); if (bg && t.name && t.type !== 'search' && t.type !== 'file') bg.dataset.dirty = '1'; };
+  document.addEventListener('input', markDirty, true); document.addEventListener('change', markDirty, true);
+  window.hlCloseSheet = bg => { if (bg.dataset.dirty === '1' && !confirm('Discard what you entered?')) return false; bg.remove(); return true; };
   const sheets = [];   // { bg, opener }
   const focusables = el => [...el.querySelectorAll('a[href],button,input:not([type=hidden]),select,textarea,[tabindex="0"]')].filter(x => !x.disabled && x.offsetParent !== null);
   function openSheet(bg) {
@@ -81,7 +86,7 @@
   }
   document.addEventListener('keydown', e => {
     const top = sheets.length && sheets[sheets.length - 1]; if (!top || !document.body.contains(top.bg)) return;
-    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); top.bg.remove(); return; }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); window.hlCloseSheet(top.bg); return; }
     if (e.key === 'Tab') {
       const f = focusables(top.bg.querySelector('.sheet')); if (!f.length) return;
       const a = document.activeElement, i = f.indexOf(a);

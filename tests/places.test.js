@@ -60,9 +60,9 @@ describe('My Home and Dashboard', () => {
     await page.waitForSelector('text=Old TV');
     assert.deepEqual((await s.api('GET', '/api/all')).belongings.find(b => b.id === tv.id).locationIds, [loft.id]);
     await page.click('[data-bel]'); await page.click('[data-locedit]');
-    await page.check('.sheet input[value="' + kit.id + '"]'); await page.click('.sheet #ok'); await page.waitForTimeout(400);
+    await page.check('.sheet input[value="' + kit.id + '"]'); await page.click('.sheet #ok'); await page.waitForFunction(() => !document.querySelector('.sheet-bg'));
     assert.deepEqual((await s.api('GET', '/api/all')).belongings.find(b => b.id === tv.id).locationIds.sort(), [kit.id, loft.id].sort());
-    await page.click('#editLoc'); await page.click('#moveAll'); await page.selectOption('.sheet select[name=to]', kit.id); await page.click('.sheet #ok'); await page.waitForTimeout(500);
+    await page.click('#editLoc'); await page.click('#moveAll'); await page.selectOption('.sheet select[name=to]', kit.id); await page.click('.sheet #ok'); await page.waitForFunction(() => !document.querySelector('.sheet-bg'));
     assert.deepEqual((await s.api('GET', '/api/all')).belongings.find(b => b.id === tv.id).locationIds, [kit.id]);
   });
 
@@ -83,7 +83,7 @@ describe('My Home and Dashboard', () => {
     let t = await page.locator('.dash').innerText();
     assert.match(t, /\$120/); assert.match(t, /New deck/); assert.match(t, /Fixed gutter/); assert.match(t, /at a glance/i);
     await page.click('#dashCustomize');
-    await page.uncheck('.sheet input[data-id=spending]'); await page.click('.sheet [data-mv="1:-1"]'); await page.click('.sheet #ok'); await page.waitForTimeout(500);
+    await page.uncheck('.sheet input[data-id=spending]'); await page.click('.sheet [data-mv="1:-1"]'); await page.click('.sheet #ok'); await page.waitForFunction(() => !document.querySelector('.sheet-bg'));
     await page.reload(); await page.waitForSelector('.dash');
     t = await page.locator('.dash').innerText();
     assert.doesNotMatch(t, /spending/i); assert.ok(t.indexOf('Needs attention') > t.indexOf('Coming up') || !/Coming up/.test(t));

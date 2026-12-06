@@ -123,6 +123,8 @@ label.pick input{width:auto;padding:0;border:0;background:none;margin-top:3px;fl
 #side button span{font-size:19px;width:24px;text-align:center}
 #side button .ic{width:22px;height:22px;flex:none}
 .ic{vertical-align:middle}
+.lic{width:1.1em;height:1.1em}
+.icpick .ic1{padding:6px 8px;display:inline-flex}.icpick .ic1 .ic{width:20px;height:20px}
 #hdrSearch{display:inline-flex;align-items:center;justify-content:center}
 #hdrSearch .ic{width:22px;height:22px}
 .ltog{flex:none;width:28px;height:36px;margin-left:-6px;background:none;border:0;color:var(--mut);font-size:15px;cursor:pointer;padding:0}
@@ -613,7 +615,7 @@ async function checkUpdate() {
   } catch (e) {}
 }
 window.__back = () => {
-  const sh = document.querySelector('.sheet-bg'); if (sh) { sh.remove(); return true; }
+  const sh = [...document.querySelectorAll('.sheet-bg')].pop(); if (sh) { if (window.hlCloseSheet) hlCloseSheet(sh); else sh.remove(); return true; }
   if (!ROOTS.includes(view.name)) { $('#back').click(); return true; }
   if (view.name !== 'home') { stack.length = 0; view = { name: 'home' }; render(); return true; }
   return false;
@@ -644,7 +646,7 @@ function toast(msg, undo) {
 function sheet(html, onMount) {
   const bg = document.createElement('div'); bg.className = 'sheet-bg';
   bg.innerHTML = '<div class="sheet">' + html + '</div>';
-  bg.addEventListener('mousedown', e => { if (e.target === bg) bg.remove(); });
+  bg.addEventListener('mousedown', e => { if (e.target === bg) { if (window.hlCloseSheet) hlCloseSheet(bg); else bg.remove(); } });
   document.body.appendChild(bg);
   hydrate(bg);
   const el = bg.querySelector('.sheet');

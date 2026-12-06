@@ -136,13 +136,12 @@ describe('maintenance screens', () => {
     await fresh(s.base + '/#/maintenance');
     await page.click('#hdrAdd'); await page.click('text=Recurring maintenance task');
     await page.fill('[name=title]', 'Flush boiler'); await page.selectOption('[name=interval]', 'custom'); await page.fill('[name=intervalDays]', '21'); await page.selectOption('[name=priority]', 'high'); await page.click('#ok');
-    await page.waitForFunction(() => document.querySelector('#app').innerText.includes('Flush boiler') || true);
-    await page.waitForTimeout(400);
+    await page.waitForFunction(() => !document.querySelector('.sheet-bg'));
     const t = (await s.api('GET', '/api/all')).tasks.find(x => x.title === 'Flush boiler');
     assert.deepEqual([t.intervalDays, t.priority], ['21', 'high']);
     await fresh(s.base + '/#/settings'); await page.waitForSelector('#remCard');
     await page.fill('#rnTopic', 'my-topic'); await page.fill('#rnToken', 'abc123'); await page.click('#rnSave');
-    await page.waitForTimeout(500);
+    await page.waitForFunction(() => /saved/.test(document.querySelector('#remCard').innerText));
     assert.ok(!(await page.content()).includes('abc123'), 'token never shown again');
     assert.match(await page.innerText('#remCard'), /saved/);
   });
